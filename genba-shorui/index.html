@@ -1,0 +1,2349 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'">
+<meta name="theme-color" content="#1f5fa8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="現場の書類">
+<title>現場の書類 — メモから日報・見積・請求書</title>
+<style>
+:root{--fg:#1d2430;--bg:#fff;--line:#c9d1dc;--accent:#1f5fa8;--soft:#f1f5fa;--ng:#fde8e8;--ok:#e6f4ea;--warn:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--fg:#e6e9ee;--bg:#14181f;--line:#3a4352;--accent:#6aa5ec;--soft:#1d232d;--ng:#4a2323;--ok:#1f3a28;--warn:#4a3d1a}}
+body{font-family:system-ui,'Hiragino Sans','Meiryo',sans-serif;margin:0 auto;padding:16px;max-width:960px;color:var(--fg);background:var(--bg);line-height:1.6}
+h1{font-size:1.3rem;margin:.2em 0}h2{font-size:1.1rem;border-bottom:2px solid var(--accent);padding-bottom:2px}
+label{display:block;margin:.4em 0}input,textarea,select{font:inherit;width:100%;box-sizing:border-box;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+textarea{min-height:9em}.row{display:flex;gap:8px;flex-wrap:wrap}.row>label{flex:1 1 200px}
+button{font:inherit;padding:8px 16px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:4px;cursor:pointer;margin:4px 4px 4px 0}
+button.sub{background:transparent;color:var(--accent)}
+.box{background:var(--soft);padding:10px 12px;border-radius:6px;margin:10px 0}.small{font-size:.85rem;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid var(--line);padding:4px 6px;text-align:left}td.n{text-align:right;white-space:nowrap}
+.ng{background:var(--ng)}.ok{background:var(--ok)}.warn{background:var(--warn)}
+.doc{border:1px solid var(--line);padding:12px;border-radius:6px;margin:12px 0}
+.photos img{max-width:160px;max-height:120px;margin:4px;border:1px solid var(--line)}
+details.panel{border:1px solid var(--line);border-radius:6px;margin:12px 0;padding:0 12px}
+details.panel>summary{cursor:pointer;font-weight:bold;padding:10px 0;font-size:1.05rem}
+details.panel[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+.imgpick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:.4em 0}.imgpick img{max-height:56px;max-width:140px;border:1px solid var(--line);background:#fff}
+label.filebtn{display:inline-block;width:auto;padding:8px 16px;border:1px solid var(--accent);color:var(--accent);border-radius:4px;cursor:pointer;margin:4px 4px 4px 0;position:relative}
+label.filebtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.vh{position:absolute!important;width:1px!important;height:1px!important;opacity:0;overflow:hidden;padding:0!important;border:0!important}
+button:disabled{opacity:.35;cursor:default}
+.filename{font-size:.85rem;color:#7a8595;overflow-wrap:anywhere}
+input[type=color]{width:64px;height:40px;padding:2px}
+ul.cols{list-style:none;padding:0;margin:4px 0}ul.cols li{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:4px;padding:2px 6px;margin:3px 0;max-width:360px}
+ul.cols li span{flex:1}ul.cols input{width:auto}ul.cols button{margin:2px 0;padding:4px 10px}
+.chips span{display:inline-block;padding:1px 8px;border-radius:12px;background:var(--soft);border:1px solid var(--line);margin:2px;font-size:.85rem}.chips span.miss{background:var(--warn)}
+.dochead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:6px}
+.dochead .logo{max-height:56px;max-width:40%}.dochead .me{text-align:right;position:relative;margin-left:auto;padding-right:4px}
+.dochead .me.has-seal{padding-right:62px}.nw{white-space:nowrap}@media (max-width:480px){.dochead .me{font-size:.85rem}.dochead .logo{max-height:44px;max-width:28%}}.dochead .seal{position:absolute;right:0;top:-2px;width:58px;height:58px;object-fit:contain;opacity:.9}
+.doc{--accent-doc:var(--accent)}.doc h2{border-bottom-color:var(--accent-doc)}.doc th{background:color-mix(in srgb,var(--accent-doc) 12%,transparent)}
+.row3{display:flex;gap:8px;flex-wrap:wrap}.row3>label{flex:1 1 90px;display:flex;flex-direction:column;justify-content:flex-end}
+#paper-stage{position:relative;width:100%;max-width:520px;aspect-ratio:210/297;background:#fff;border:1px solid var(--line);overflow:hidden;user-select:none;-webkit-user-select:none;margin:8px 0}
+#paper-stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:.8;pointer-events:none}
+#paper-stage .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#7a8595;font-size:.9rem;padding:20px;text-align:center}
+.pf{position:absolute;white-space:nowrap;color:#b00020;line-height:1.1;cursor:grab;touch-action:none;padding:1px 2px;border:1px dashed #b00020;background:rgba(255,255,255,.7);font-family:system-ui,sans-serif}
+.pf.r{transform:translateX(-100%)}.pf.sel{outline:2px solid #1f5fa8;background:rgba(220,235,255,.9)}
+.pf small{display:block;color:#7a8595;font-size:.75em}
+#paper-sel{min-height:2.2em}
+#paper-print{display:none}
+@media print{.noprint,details.panel{display:none!important}body.p-report .doc:not(#d-report),body.p-estimate .doc:not(#d-estimate),body.p-invoice .doc:not(#d-invoice){display:none}.doc{border:none}
+body.p-paper{padding:0;margin:0;max-width:none;background:#fff}body.p-paper>*:not(#paper-print){display:none!important}
+body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:#000}#paper-print span{position:absolute;white-space:nowrap;line-height:1;font-family:'Hiragino Mincho ProN','Yu Mincho','MS Mincho',serif}
+#paper-print span.r{transform:translateX(-100%)}#paper-print i{position:absolute;border:0 solid #000}}
+</style>
+</head>
+<body>
+<h1 class="noprint">現場の書類 <span class="small">v<span id="ver"></span>(無料版)</span></h1>
+<p class="small noprint">現場のメモと写真から、日報 → 見積書 → 請求書(適格請求書)を打ち直さずに作ります。入力も写真もこの端末の中だけで扱い、どこにも送りません(このページは通信しません)。</p>
+
+<div class="box noprint" id="try">
+<b>はじめての方へ: まず見本で試せます</b>
+<p class="small" id="try-note">下の欄には見本が入っています(見本の名前・番号は架空です)。ボタンを1回押すと、日報・見積書・請求書ができます。できた書類は画像(PNG)で保存して人に見せられます。</p>
+<button id="try-make">見本で3つの書類を作る</button>
+<p class="small">自分の現場で使うときは「入力を消す」を押してから書き直してください。</p>
+</div>
+
+<div class="noprint">
+<h2>1. 今日の現場</h2>
+<div class="row"><label>現場名 <input id="site" placeholder="例: 山田様邸 2階"></label><label>日付 <input id="date" type="date"></label><label>天気 <input id="weather" placeholder="例: 晴れ"></label></div>
+<label>作業した人(1行に1人・名前と時間) <textarea id="workers" style="min-height:4em" placeholder="田中 8&#10;佐藤 7.5"></textarea></label>
+<label>メモ(1行に1つ。品目は「品名 数量単位 @単価」。頭に [材料] [労務] [法定福利] [安全] [建退共] を付けると見積の内訳に分けます) <textarea id="memo" placeholder="[材料] クロス 12.5㎡ @600&#10;[労務] クロス張り 1人工 @25000&#10;[法定福利] 法定福利費相当額 1式 @3800&#10;解体 1式 3万円&#10;雨で午後は室内作業"></textarea></label>
+<p><button class="sub" id="speech-split">話した文を行に分ける</button></p>
+<p class="small" id="speech-note">話すだけで入れるとき: スマホのキーボードのマイクを押して、たとえば「クロス張り替え 12点5平米 単価1200円、次、養生 一式 8000円、次、雨で午前は搬入だけ」と話し、このボタンを押すと1行ずつに分けます(「次」「改行」「。」で区切り、「平米」「単価」「一式」などを読みます)。声を文字にするのはスマホのキーボードで、このページは音声を扱いません(キーボードによっては声が外のサーバーで文字になります。気になる人は手で打ってください)。分けたあとの行は必ず目で確かめてください。数量と単価が読めない行は品目にせず、日報の「作業の記録」に残します(値段を勝手に作りません)。</p>
+<label>写真(端末の中で表示するだけ・保存はしません) <input id="photos" type="file" accept="image/*" multiple></label>
+<div id="thumbs" class="photos"></div>
+
+<h2>2. 請求先と自分</h2>
+<div class="row"><label>お客様(請求先) <input id="buyer" placeholder="例: 山田 太郎 様"></label><label>端数処理 <select id="rounding"><option value="floor">切捨て</option><option value="half_up">四捨五入</option><option value="ceil">切上げ</option></select></label></div>
+<div class="row"><label>自分の屋号・名前 <input id="issuer"></label><label>登録番号(T+13桁) <input id="regno" placeholder="T0000000000000"></label></div>
+<p><button id="make">3つの書類を作る</button> <button class="sub" id="sample">見本を入れる</button> <button class="sub" id="clear">入力を消す</button></p>
+<div id="msg"></div>
+</div>
+
+<div id="docs"></div>
+
+<details class="panel noprint" id="settings-box">
+<summary>自社の設定(住所・電話・振込先・ロゴ・印影・色)</summary>
+<p class="small">一度入れると3つの書類に毎回入ります。屋号・名前と登録番号は「2. 請求先と自分」の欄のものを使い、ここに一緒に保存します。保存はこの端末のブラウザの中だけです(どこにも送りません)。別の端末へ移すときは「設定を書き出す」でできたファイルを、移す先で「設定を読み込む」で選んでください。</p>
+<label>住所 <input id="set-address" placeholder="例: 岡山県○○市○○町1-2-3"></label>
+<label>電話 <input id="set-phone" inputmode="tel" placeholder="例: 090-0000-0000"></label>
+<label>振込先(請求書に入ります) <textarea id="set-bank" style="min-height:3em" placeholder="例: ○○銀行 ○○支店 普通 1234567 タナカ タロウ"></textarea></label>
+<label>書類の下に入れる一言 <textarea id="set-footer" style="min-height:3em" placeholder="例: いつもありがとうございます。お支払いは月末締め翌月末払いでお願いします。"></textarea></label>
+<div class="imgpick"><span>ロゴ</span><img id="set-logo-view" alt="ロゴ" hidden><label class="filebtn">画像を選ぶ<input id="set-logo" class="vh" type="file" accept="image/*"></label><button class="sub" id="set-logo-clear" type="button">消す</button></div>
+<div class="imgpick"><span>印影</span><img id="set-seal-view" alt="印影" hidden><label class="filebtn">画像を選ぶ<input id="set-seal" class="vh" type="file" accept="image/*"></label><button class="sub" id="set-seal-clear" type="button">消す</button></div>
+<p class="small">印影は背景が白か透明の画像がきれいに重なります。画像はこの端末の中で小さくしてから保存します。</p>
+<label style="display:flex;align-items:center;gap:10px">書類の色 <input id="set-accent" type="color" value="#1f5fa8"></label>
+<p style="margin-bottom:0">見積書・請求書の品目の表の列(順番を変えられます。品名・金額・税率は外せません)</p>
+<ul class="cols" id="set-cols"></ul>
+<p><button class="sub" id="set-export" type="button">設定を書き出す(JSON)</button> <label class="filebtn">設定を読み込む<input id="set-import" class="vh" type="file" accept="application/json,.json"></label></p>
+<div id="set-msg"></div>
+</details>
+
+<details class="panel noprint" id="xlsx-box">
+<summary>自分の Excel のひな形に入れる(.xlsx)</summary>
+<p class="small">いつも使っている Excel の書類の、値を入れたいセルに <code>{{現場名}}</code> <code>{{日付}}</code> <code>{{お客様}}</code> <code>{{請求金額}}</code> のような「差し込み」を書いて .xlsx で保存し、ここで選びます。罫線・結合・フォント・列の幅はそのままで、値だけが入った新しい .xlsx ができます。ひな形のファイルはこの端末の中だけで扱います。</p>
+<p class="small">品目の表は、1行目のセルに <code>{{品名}}</code> <code>{{数量}}</code> <code>{{単位}}</code> <code>{{単価}}</code> <code>{{金額}}</code> <code>{{税率}}</code> を書きます。品目の数だけ下へ行を増やします(下の合計などは下へずれます)。</p>
+<p><button class="sub" id="tpl-sample-dl" type="button">ひな形の見本.xlsx を保存</button> <button class="sub" id="tpl-sample-use" type="button">見本をひな形にして試す</button></p>
+<p style="margin:.4em 0">ひな形のファイル(.xlsx)<br><label class="filebtn">.xlsx を選ぶ<input id="tpl-file" class="vh" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label></p>
+<label>作る書類 <select id="tpl-kind"><option value="invoice">請求書</option><option value="estimate">御見積書</option><option value="report">作業日報</option></select></label>
+<div id="tpl-info" class="small">まだひな形を選んでいません。</div>
+<p><button id="tpl-fill" type="button">ひな形に入れて保存(.xlsx)</button></p>
+<div id="tpl-msg"></div>
+<p class="small">使える差し込み: 書類名・現場名・日付・天気・お客様・自分の名前・登録番号・住所・電話・振込先・備考・合計(税抜)・10%対象・消費税10%・8%対象・消費税8%・請求金額(税込)・軽減の注記・作業した人・作業の記録・有効期限/品目の行: No・品名・数量・単位・単価・金額・税率・区分。金額は数のセルとして入るので、ひな形の表示形式(¥・桁区切り)がそのまま使えます。</p>
+</details>
+
+<details class="panel noprint" id="paper-box">
+<summary>紙の用紙(手書き用の伝票)に印字する</summary>
+<p class="small">お手持ちの紙の用紙を真上から撮った写真かスキャンを選び、入れたい欄の名前を写真の上の位置まで指で動かします。印刷すると、決めた位置に文字だけが出ます(写真は画面で位置を合わせるためだけで、印刷されません・保存もしません)。用紙をプリンターに入れて印刷してください。</p>
+<div class="row3"><label>用紙 <select id="paper-size"><option value="A4">A4(210×297mm)</option><option value="B5">B5(182×257mm)</option></select></label><label>書類 <select id="paper-kind"><option value="invoice">請求書</option><option value="estimate">御見積書</option><option value="report">作業日報</option></select></label></div>
+<p style="margin:.4em 0">用紙の写真・スキャン(四隅を用紙の端に合わせて切ったもの)<br><label class="filebtn">写真を選ぶ<input id="paper-img" class="vh" type="file" accept="image/*"></label> <span class="filename" id="paper-img-name"></span></p>
+<div class="row"><label style="flex:2 1 160px">入れる欄 <select id="paper-key"></select></label><label style="flex:1 1 90px;align-self:flex-end"><button id="paper-add" type="button" style="width:100%">欄を置く</button></label></div>
+<div id="paper-stage"><div class="empty" id="paper-empty">ここに用紙の写真が出ます。「欄を置く」で置いた欄は指で動かせます。</div></div>
+<div id="paper-sel" class="small">欄をさわると選べます。選んだ欄は矢印で 1mm ずつ動かせます。</div>
+<p id="paper-nudge"><button class="sub" data-nudge="-1,0" type="button">←</button><button class="sub" data-nudge="0,-1" type="button">↑</button><button class="sub" data-nudge="0,1" type="button">↓</button><button class="sub" data-nudge="1,0" type="button">→</button> <button class="sub" id="paper-del" type="button">この欄を外す</button></p>
+<div class="row3"><label>文字の大きさ(pt) <input id="paper-font" type="number" step="0.5" min="6" max="28" value="10.5"></label><label>品目の行の間隔(mm) <input id="paper-pitch" type="number" step="0.5" min="3" max="40" value="7"></label><label>品目の行数 <input id="paper-rows" type="number" min="1" max="60" value="10"></label></div>
+<p style="margin-bottom:0"><b>ずれの補正</b>(プリンターで印字がずれる分。右・下へずれたら負の数)</p>
+<div class="row3"><label>左右(mm) <input id="paper-dx" type="number" step="0.5" min="-30" max="30" value="0"></label><label>上下(mm) <input id="paper-dy" type="number" step="0.5" min="-30" max="30" value="0"></label></div>
+<p><button id="paper-print-btn" type="button">用紙に印字する</button> <button class="sub" id="paper-test" type="button">ずれを測る印刷</button> <button class="sub" id="paper-reset" type="button">配置を全部消す</button></p>
+<p class="small">「ずれを測る印刷」は、白い紙の左上から 20mm・20mm の所などに十字を印刷します。定規で測って、ずれた分を上の補正に入れてください。印刷の設定は「倍率 100%(実際のサイズ)」「余白なし」にしてください。配置は、この端末と設定の書き出し(JSON)に残ります。</p>
+<div id="paper-msg"></div>
+</details>
+
+<p class="small noprint" id="install-note">スマホのホーム画面に入れると、アプリのように開けて、電波のない現場でも使えます(Android の Chrome は「ホーム画面に追加」/iPhone の Safari は共有ボタン →「ホーム画面に追加」)。入れても入力はこの端末の中だけです。</p>
+
+<p class="small noprint">確かめていないこと: 登録番号がいま有効か(国税庁の公表サイトで確認してください)・適格簡易請求書などの特例・工事の契約書の決まり。税の判断の最終の確認は税理士か所轄の税務署へ。請求書の検査は jp-invoice-check と同じ決まりです(国税庁「適格請求書等保存方式の概要」https://www.nta.go.jp/publication/pamph/shohi/shohizei_11.pdf)。月額版(複数の端末で使う・単価の目安)は準備中です。</p>
+
+<script>
+/* jp-invoice-check の検査の中心(offline/jp_invoice_check.html の CORE と同じ中身・MIT・nexus-tools)。build.py が index.html に埋め込む。直すときは元の jp-invoice-check を直してから写す */
+(function (root) {
+  "use strict";
+  var VERSION = "0.3.0-offline";
+  var RATES = [10, 8];
+  var ROUNDINGS = ["floor", "half_up", "ceil"];
+  var RJA = {floor: "切捨て", half_up: "四捨五入", ceil: "切上げ"};
+  var BJA = {exclusive: "税抜", inclusive: "税込"};
+  var ERA = {"令和": 2018, "平成": 1988};
+
+  function nfkc(s) { return String(s == null ? "" : s).normalize("NFKC"); }
+  function msg(level, code, field, ja, correct) {
+    var m = {level: level, code: code, field: field, message_ja: ja};
+    if (correct != null) m.correct_ja = correct;  // the right amount, when the checker knows it (for the CSV export)
+    return m;
+  }
+
+  // exact integer arithmetic (BigInt): floor(n / d) with d > 0
+  function fdiv(n, d) { var q = n / d; if (n % d !== 0n && n < 0n) q -= 1n; return q; }
+  function expectedTax(amount, rate, basis, rounding) {
+    var a = BigInt(amount), r = BigInt(rate);
+    var n = a * r, d = basis === "exclusive" ? 100n : 100n + r;
+    var v;
+    if (rounding === "floor") v = fdiv(n, d);
+    else if (rounding === "ceil") v = -fdiv(-n, d);
+    else if (rounding === "half_up") v = n >= 0n ? fdiv(2n * n + d, 2n * d) : -fdiv(-2n * n + d, 2n * d);
+    else throw new Error("unknown rounding: " + rounding);
+    return Number(v);
+  }
+
+  function corporateCheckDigit(base12) {
+    var ds = base12.split("").map(Number).reverse(), s = 0;
+    for (var i = 0; i < ds.length; i++) s += ds[i] * (i % 2 === 0 ? 1 : 2);
+    return 9 - s % 9;
+  }
+
+  function checkRegistrationNumber(value) {
+    var out = {normalized: null, valid_format: false, corporate_check_digit_ok: null, messages: []};
+    if (value == null || String(value).trim() === "") {
+      out.messages.push(msg("error", "E_REGNO_MISSING", "issuer.registration_number", "登録番号がありません(記載事項1)。"));
+      return out;
+    }
+    var n = nfkc(value).replace(/[\s\-‐−ー―]/g, "");
+    if (n.charAt(0) === "t") n = "T" + n.slice(1);
+    if (!/^T\d{13}$/.test(n)) {
+      out.messages.push(msg("error", "E_REGNO_FORMAT", "issuer.registration_number", "登録番号は「T+13桁の数字」です。入力: '" + value + "'"));
+      return out;
+    }
+    out.normalized = n; out.valid_format = true;
+    if (n !== String(value)) out.messages.push(msg("warning", "W_REGNO_NORMALIZED", "issuer.registration_number", "登録番号を " + n + " に整えました(全角・空白・ハイフン)。"));
+    var ok = Number(n.charAt(1)) === corporateCheckDigit(n.slice(2));
+    out.corporate_check_digit_ok = ok;
+    if (!ok) out.messages.push(msg("warning", "W_REGNO_CHECK_DIGIT", "issuer.registration_number", "先頭の1桁が法人番号の検査用数字と合いません。発行者が法人なら番号の誤りです。登録が今も有効かは確かめていません(通信しないため)。"));
+    return out;
+  }
+
+  function realDate(y, m, d) {
+    if (y < 1 || y > 9999 || m < 1 || m > 12 || d < 1) return null;
+    var dim = [31, (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+    if (d > dim) return null;
+    return y * 10000 + m * 100 + d;
+  }
+  function parseDate(s) {
+    var t = nfkc(s).trim(), m = /^(\d{4})[-\/年.](\d{1,2})[-\/月.](\d{1,2})日?$/.exec(t);
+    if (m) return realDate(+m[1], +m[2], +m[3]);
+    m = /^(令和|平成)(\d{1,2}|元)年(\d{1,2})月(\d{1,2})日$/.exec(t);
+    if (!m) return null;
+    return realDate(ERA[m[1]] + (m[2] === "元" ? 1 : +m[2]), +m[3], +m[4]);
+  }
+
+  function checkInvoice(inv, policy, role) {
+    role = role || "issue";
+    var msgs = [], req = {};
+    var issuer = inv.issuer || {};
+    var rn = checkRegistrationNumber(issuer.registration_number);
+    msgs = msgs.concat(rn.messages);
+    var hasName = String(issuer.name || "").trim() !== "";
+    if (!hasName) msgs.push(msg("error", "E_ISSUER_NAME_MISSING", "issuer.name", "発行者の氏名・名称がありません(記載事項1)。"));
+    req["1_issuer_and_registration_number"] = hasName && rn.valid_format;
+    // 2 date
+    var d = inv.date, dateOk = true;
+    if (d == null || d === "") {
+      msgs.push(msg("error", "E_DATE_MISSING", "date", "取引年月日がありません(記載事項2)。"));
+      dateOk = false;
+    } else if (parseDate(d) == null) {
+      msgs.push(msg("error", "E_DATE_INVALID", "date", "日付が暦にない、または読めません: '" + d + "'"));
+      dateOk = false;
+    }
+    req["2_transaction_date"] = dateOk;
+
+    var basis = inv.price_basis || "exclusive";
+    if (policy && inv.rounding && inv.rounding !== policy.rounding) {
+      msgs.push(msg("warning", "W_INVOICE_ROUNDING_IGNORED", "rounding", "請求書側の端数処理の指定(" + inv.rounding + ")は使わず、社内規則(" + policy.rounding + ")で検査しました。"));
+    }
+    var rounding = policy ? null : (inv.rounding || null);
+    var allowed = rounding ? [rounding] : ROUNDINGS.slice();
+
+    var items = inv.items || [], itemOk = items.length > 0, sums = {}, lineTax = {};
+    if (!items.length) msgs.push(msg("error", "E_ITEMS_MISSING", "items", "取引の内容がありません(記載事項3)。"));
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i], f = "items[" + i + "]";
+      if (String(it.description || "").trim() === "") { msgs.push(msg("error", "E_ITEM_DESCRIPTION_MISSING", f + ".description", "取引の内容(品名など)が空です。")); itemOk = false; }
+      if (!Number.isInteger(it.amount) || !Number.isInteger(it.rate)) throw new Error((i + 1) + "番目の品目: 金額か税率が空です(どちらも整数で入れてください)。");
+      var rate = it.rate;
+      if (RATES.indexOf(rate) < 0) { msgs.push(msg("error", "E_RATE_INVALID", f + ".rate", "税率は10か8です。入力: " + rate)); itemOk = false; continue; }
+      var reduced = !!it.reduced;
+      if (rate === 8 && !reduced) { msgs.push(msg("error", "E_REDUCED_NOT_MARKED", f + ".reduced", "8%の品目に軽減税率の対象である印(※など)がありません(記載事項3)。")); itemOk = false; }
+      if (rate === 10 && reduced) { msgs.push(msg("error", "E_REDUCED_RATE_MISMATCH", f + ".reduced", "軽減税率の印があるのに税率が10%です。")); itemOk = false; }
+      sums[rate] = (sums[rate] || 0) + it.amount;
+      if (!lineTax[rate]) lineTax[rate] = {floor: 0, half_up: 0, ceil: 0};
+      ROUNDINGS.forEach(function (r) { lineTax[rate][r] += expectedTax(it.amount, rate, basis, r); });
+    }
+    req["3_description_and_reduced_mark"] = itemOk;
+
+    var totals = {};
+    (inv.totals || []).forEach(function (t) { totals[t.rate] = t; });
+    var rates = Object.keys(sums).map(Number).sort(function (a, b) { return b - a; });
+    var tOk = rates.length > 0, xOk = rates.length > 0, byRate = [];
+    rates.forEach(function (rate) {
+      var exp = {};
+      ROUNDINGS.forEach(function (r) { exp[r] = expectedTax(sums[rate], rate, basis, r); });
+      var row = {rate: rate, items_total: sums[rate], expected_tax: exp, line_rounding_tax: lineTax[rate], stated_amount: null, stated_tax: null, matched_rounding: null};
+      byRate.push(row);
+      var t = totals[rate];
+      if (!t) { msgs.push(msg("error", "E_TOTAL_BY_RATE_MISSING", "totals", rate + "%の合計と税額の行がありません(記載事項4・5)。")); tOk = xOk = false; return; }
+      if (t.amount == null) { msgs.push(msg("error", "E_TOTAL_BY_RATE_MISSING", "totals[" + rate + "].amount", rate + "%の合計額がありません(記載事項4)。")); tOk = false; }
+      else {
+        row.stated_amount = t.amount;
+        if (t.amount !== sums[rate]) { msgs.push(msg("error", "E_TOTAL_MISMATCH", "totals[" + rate + "].amount", rate + "%の合計額 " + t.amount + " が品目の合計 " + sums[rate] + " と合いません。", sums[rate] + "円")); tOk = false; }
+      }
+      if (t.tax == null) { msgs.push(msg("error", "E_TAX_MISSING", "totals[" + rate + "].tax", rate + "%の消費税額がありません(記載事項5)。")); xOk = false; return; }
+      var st = row.stated_tax = t.tax;
+      var hit = allowed.filter(function (r) { return exp[r] === st; });
+      if (hit.length) { row.matched_rounding = hit[0]; return; }
+      xOk = false;
+      var want = allowed.map(function (r) { return exp[r] + "円(" + RJA[r] + ")"; }).join("・");
+      if (allowed.some(function (r) { return lineTax[rate][r] === st; })) {
+        msgs.push(msg("error", "E_TAX_LINE_ROUNDING", "totals[" + rate + "].tax", rate + "%の税額 " + st + " は品目ごとに端数処理した合計です。端数処理は1つの請求書につき税率ごとに1回: 正しくは " + want + "。", want));
+      } else {
+        msgs.push(msg("error", "E_TAX_MISMATCH", "totals[" + rate + "].tax", rate + "%の税額 " + st + " が合いません。正しくは " + want + "。", want));
+      }
+    });
+    Object.keys(totals).forEach(function (k) {
+      if (!(k in sums)) msgs.push(msg("warning", "W_TOTAL_WITHOUT_ITEMS", "totals", k + "%の合計行がありますが、その税率の品目がありません。"));
+    });
+    req["4_total_per_rate_with_rate"] = tOk;
+    req["5_tax_per_rate"] = xOk;
+    req["6_buyer_name"] = String((inv.buyer || {}).name || "").trim() !== "";
+    if (!req["6_buyer_name"]) msgs.push(msg("error", "E_BUYER_MISSING", "buyer.name", "交付を受ける事業者(買い手)の氏名・名称がありません(記載事項6)。"));
+
+    var policyCheck = null;
+    if (policy) {
+      var level = role === "issue" ? "error" : "warning", pr = policy.rounding, pb = policy.price_basis || "exclusive";
+      if (basis !== pb) msgs.push(msg(level, level === "error" ? "E_POLICY_PRICE_BASIS" : "W_POLICY_PRICE_BASIS", "price_basis", "金額は" + BJA[basis] + "で書かれていますが、社内規則は" + BJA[pb] + "です。"));
+      var rows = byRate.map(function (row) {
+        var used = row.matched_rounding, ours = row.expected_tax[pr];
+        var diff = row.stated_tax == null ? null : row.stated_tax - ours;
+        if (used != null && row.stated_tax !== ours) {
+          msgs.push(msg(level, level === "error" ? "E_POLICY_ROUNDING" : "W_POLICY_ROUNDING", "totals[" + row.rate + "].tax",
+            row.rate + "%の税額 " + row.stated_tax + " は" + RJA[used] + "で計算されています。社内規則は" + RJA[pr] + "(" + ours + "円)なので、" + (diff > 0 ? "+" : "") + diff + "円ずれます。", ours + "円(" + RJA[pr] + ")"));
+        }
+        return {rate: row.rate, invoice_rounding: used, policy_rounding: pr, stated_tax: row.stated_tax, tax_by_policy: ours, difference: diff, same: used != null && row.stated_tax === ours};
+      });
+      policyCheck = {policy: policy, role: role, by_rate: rows, same: basis === pb && rows.every(function (r) { return r.same; })};
+    }
+    var errors = msgs.filter(function (m) { return m.level === "error"; });
+    var warnings = msgs.filter(function (m) { return m.level === "warning"; });
+    return {ok: errors.length === 0, errors: errors, warnings: warnings, required_items: req, policy_check: policyCheck, by_rate: byRate, price_basis: basis};
+  }
+
+  // ---- CSV (one row per line item), same columns as `python -m jpinvoice.batch` ----
+  var ALIASES = {
+    invoice_id: ["請求書番号", "請求書no", "請求書id", "伝票番号", "invoice_id", "invoice"],
+    issuer_name: ["発行者", "発行者名", "取引先", "請求元", "issuer_name", "issuer"],
+    registration_number: ["登録番号", "インボイス番号", "適格請求書発行事業者登録番号", "registration_number"],
+    date: ["取引日", "取引年月日", "日付", "date"],
+    buyer_name: ["買い手", "宛名", "請求先", "buyer_name", "buyer"],
+    price_basis: ["税込税抜", "税抜税込", "price_basis", "basis"],
+    description: ["品名", "内容", "摘要", "description", "item"],
+    amount: ["金額", "amount"],
+    rate: ["税率", "rate"],
+    reduced: ["軽減", "軽減税率", "reduced"],
+    total_10: ["10%対象額", "10%対象", "total_10"],
+    tax_10: ["10%税額", "10%消費税", "tax_10"],
+    total_8: ["8%対象額", "8%対象", "total_8"],
+    tax_8: ["8%税額", "8%消費税", "tax_8"]
+  };
+  var HEAD = {};
+  Object.keys(ALIASES).forEach(function (k) { ALIASES[k].forEach(function (n) { HEAD[nfkc(n).toLowerCase().replace(/ /g, "")] = k; }); });
+  var INVOICE_FIELDS = ["issuer_name", "registration_number", "date", "buyer_name", "price_basis", "total_10", "tax_10", "total_8", "tax_8"];
+  var TRUE = ["※", "*", "1", "true", "yes", "y", "○", "〇", "はい", "軽減", "対象"];
+
+  function decode(bytes) {
+    if (typeof bytes === "string") return bytes;
+    try { var s = new TextDecoder("utf-8", {fatal: true}).decode(bytes); return s.charAt(0) === "﻿" ? s.slice(1) : s; }
+    catch (e) { return new TextDecoder("shift_jis").decode(bytes); }
+  }
+  function parseRows(text) {
+    var rows = [], row = [], cell = "", q = false, i = 0, c;
+    for (; i < text.length; i++) {
+      c = text.charAt(i);
+      if (q) {
+        if (c === '"') { if (text.charAt(i + 1) === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(cell); cell = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text.charAt(i + 1) === "\n") i++;
+        row.push(cell); rows.push(row); row = []; cell = "";
+      } else cell += c;
+    }
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  function cellOf(v) { return nfkc(v).trim(); }
+  function toInt(v, what, row) {
+    var s = cellOf(v).replace(/[,¥円\s]/g, "");
+    if (s.slice(-1) === "%") s = s.slice(0, -1);
+    if (s === "") return null;
+    if (!/^-?\d+$/.test(s)) throw new Error(row + "行目: " + what + "が整数ではありません: '" + v + "'");
+    return parseInt(s, 10);
+  }
+  function toBasis(v) {
+    var s = cellOf(v).toLowerCase();
+    if (["", "税抜", "税抜き", "外税", "exclusive"].indexOf(s) >= 0) return "exclusive";
+    if (["税込", "税込み", "内税", "inclusive"].indexOf(s) >= 0) return "inclusive";
+    throw new Error("税込税抜の欄は「税抜」か「税込」にしてください: '" + v + "'");
+  }
+  function toDate(v) {
+    var s = cellOf(v), m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(s);
+    if (m && realDate(+m[1], +m[2], +m[3]) != null) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+    return s;
+  }
+
+  function parseCsv(input) { return parseTable(parseRows(decode(input))); }
+
+  // rows = array of arrays of strings (first row = headings). CSV and .xlsx both come through here.
+  function parseTable(rows) {
+    if (!rows.length) throw new Error("ファイルが空です(1行目に見出し、2行目から明細を入れてください)。");
+    var cols = {};
+    rows[0].forEach(function (h, i) { var k = HEAD[cellOf(h).toLowerCase().replace(/ /g, "")]; if (k && !(k in cols)) cols[k] = i; });
+    if (!("invoice_id" in cols)) throw new Error("1行目に「請求書番号」の見出しが見つかりません。1行目を見出し(請求書番号・発行者・登録番号…)にしてください。");
+    var groups = {}, order = [], problems = [];
+    for (var n = 1; n < rows.length; n++) {
+      var r = rows[n], line = n + 1;
+      if (!r.some(function (c) { return c.trim() !== ""; })) continue;
+      var get = function (k) { return (k in cols && cols[k] < r.length) ? r[cols[k]] : ""; };
+      var iid = cellOf(get("invoice_id"));
+      if (!iid) { problems.push({row: line, message_ja: "請求書番号が空の行は飛ばしました。"}); continue; }
+      if (!(iid in groups)) { groups[iid] = {row: line, head: {}, items: [], errors: []}; order.push(iid); }
+      var g = groups[iid];
+      INVOICE_FIELDS.forEach(function (k) { var v = cellOf(get(k)); if (v && !(k in g.head)) g.head[k] = v; });
+      var amount, rate;
+      try { amount = toInt(get("amount"), "金額", line); rate = toInt(get("rate"), "税率", line); }
+      catch (e) { g.errors.push(e.message); continue; }
+      if (amount == null && rate == null && !cellOf(get("description"))) continue;
+      var item = {description: cellOf(get("description")), amount: amount, rate: rate};
+      if (TRUE.indexOf(cellOf(get("reduced")).toLowerCase()) >= 0) item.reduced = true;
+      g.items.push(item);
+    }
+    var out = order.map(function (iid) {
+      var g = groups[iid], h = g.head;
+      var inv = {issuer: {name: h.issuer_name || "", registration_number: h.registration_number || ""}, date: toDate(h.date || ""), buyer: {name: h.buyer_name || ""}, items: g.items, totals: []};
+      try {
+        inv.price_basis = toBasis(h.price_basis || "");
+        [10, 8].forEach(function (rate) {
+          var amt = toInt(h["total_" + rate], rate + "%対象額", g.row), tax = toInt(h["tax_" + rate], rate + "%税額", g.row);
+          if (amt != null || tax != null) inv.totals.push({rate: rate, amount: amt, tax: tax});
+        });
+      } catch (e) { g.errors.push(e.message); }
+      return {invoice_id: iid, row: g.row, invoice: inv, errors: g.errors};
+    });
+    return {invoices: out, problems: problems};
+  }
+
+  function checkCsv(input, policy, role) { return checkRows(parseRows(decode(input)), policy, role, {kind: "csv"}); }
+
+  function checkRows(rows, policy, role, source) {
+    var parsed = parseTable(rows), results = [];
+    parsed.invoices.forEach(function (x) {
+      if (x.errors.length) { results.push({invoice_id: x.invoice_id, row: x.row, ok: false, input_errors: x.errors, errors: [], warnings: []}); return; }
+      var r;
+      try { r = checkInvoice(x.invoice, policy, role); }
+      catch (e) { results.push({invoice_id: x.invoice_id, row: x.row, ok: false, input_errors: [e.message], errors: [], warnings: []}); return; }
+      r.invoice_id = x.invoice_id; r.row = x.row; r.issuer = x.invoice.issuer.name; r.input_errors = [];
+      results.push(r);
+    });
+    var summary = {invoices: results.length, ok: results.filter(function (r) { return r.ok; }).length,
+      with_errors: results.filter(function (r) { return !r.ok; }).length,
+      with_warnings: results.filter(function (r) { return r.ok && r.warnings.length; }).length};
+    return {summary: summary, results: results, skipped_rows: parsed.problems, source: source || {kind: "csv"}, checker: {version: VERSION, policy: policy || null}};
+  }
+
+  // ---- Excel (.xlsx) reader: ZIP + XML, no library, no network ----
+  // An .xlsx is a ZIP of XML files. Entries are inflated with the browser's own DecompressionStream("deflate-raw").
+  // The first visible sheet becomes rows of strings and goes through parseTable(), the same path as a CSV.
+  var MSG_XLS = "古い形式の Excel ファイル(.xls)か、パスワードつきのファイルのようです。この形式は読めません。Excel で開き、「名前を付けて保存」でファイルの種類を「Excel ブック (.xlsx)」か「CSV」にして保存し直してください。";
+  var MSG_XLSX_BAD = "Excel のファイル(.xlsx)として読めませんでした。ファイルが壊れているか、.xlsx ではない可能性があります。Excel で開いて .xlsx か CSV で保存し直してください。";
+  var MSG_NO_INFLATE = "このブラウザでは .xlsx を展開できません。Microsoft Edge か Google Chrome の最新版で開くか、CSV で保存したファイルを選んでください。";
+  var MSG_TOO_BIG = "ファイルが大きすぎます(展開後 300MB まで)。請求書を分けるか、CSV で保存したファイルを選んでください。";
+  var MAX_BYTES = 300 * 1024 * 1024;
+
+  function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+
+  function fileKind(bytes) {
+    if (typeof bytes === "string") return "csv";
+    if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4B && ((bytes[2] === 3 && bytes[3] === 4) || (bytes[2] === 5 && bytes[3] === 6))) return "zip";
+    var ole = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    if (bytes.length >= 8 && ole.every(function (v, i) { return bytes[i] === v; })) return "ole";
+    return "csv";
+  }
+
+  function zipEntries(b) {
+    var e = -1, min = Math.max(0, b.length - 65557), i;
+    for (i = b.length - 22; i >= min; i--) if (u32(b, i) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error(MSG_XLSX_BAD);
+    var n = u16(b, e + 10), p = u32(b, e + 16), out = {};
+    if (n === 0xFFFF || p === 0xFFFFFFFF) throw new Error(MSG_TOO_BIG);
+    for (i = 0; i < n; i++) {
+      if (p + 46 > b.length || u32(b, p) !== 0x02014b50) throw new Error(MSG_XLSX_BAD);
+      var nl = u16(b, p + 28), xl = u16(b, p + 30), cl = u16(b, p + 32);
+      var name = new TextDecoder("utf-8").decode(b.subarray(p + 46, p + 46 + nl)).replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase();
+      out[name] = {flags: u16(b, p + 8), method: u16(b, p + 10), csize: u32(b, p + 20), usize: u32(b, p + 24), offset: u32(b, p + 42)};
+      p += 46 + nl + xl + cl;
+    }
+    return out;
+  }
+
+  function inflateRaw(data) {
+    if (typeof DecompressionStream === "undefined") return Promise.reject(new Error(MSG_NO_INFLATE));
+    var ds;
+    try { ds = new DecompressionStream("deflate-raw"); } catch (e) { return Promise.reject(new Error(MSG_NO_INFLATE)); }
+    var w = ds.writable.getWriter(), r = ds.readable.getReader(), chunks = [], total = 0, quiet = function () {};
+    w.write(data).catch(quiet); w.close().catch(quiet);
+    function pump() {
+      return r.read().then(function (x) {
+        if (x.done) {
+          var out = new Uint8Array(total), o = 0;
+          chunks.forEach(function (c) { out.set(c, o); o += c.length; });
+          return out;
+        }
+        total += x.value.length;
+        if (total > MAX_BYTES) { r.cancel().catch(quiet); throw new Error(MSG_TOO_BIG); }
+        chunks.push(x.value);
+        return pump();
+      });
+    }
+    return pump().catch(function (e) { throw new Error(e && (e.message === MSG_TOO_BIG || e.message === MSG_NO_INFLATE) ? e.message : MSG_XLSX_BAD); });
+  }
+
+  function zipRead(b, ent) {
+    var o = ent.offset;
+    if (ent.flags & 1) return Promise.reject(new Error(MSG_XLS));
+    if (ent.csize === 0xFFFFFFFF || ent.usize === 0xFFFFFFFF || ent.usize > MAX_BYTES) return Promise.reject(new Error(MSG_TOO_BIG));
+    if (o + 30 > b.length || u32(b, o) !== 0x04034b50) return Promise.reject(new Error(MSG_XLSX_BAD));
+    var start = o + 30 + u16(b, o + 26) + u16(b, o + 28);
+    if (start + ent.csize > b.length) return Promise.reject(new Error(MSG_XLSX_BAD));
+    var data = b.subarray(start, start + ent.csize);
+    if (ent.method === 0) return Promise.resolve(data);
+    if (ent.method === 8) return inflateRaw(data);
+    return Promise.reject(new Error(MSG_XLSX_BAD));
+  }
+
+  function xmlText(bytes) {
+    if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder("utf-16le").decode(bytes);
+    if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder("utf-16be").decode(bytes);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  var ENT = {amp: "&", lt: "<", gt: ">", quot: '"', apos: "'"};
+  function unesc(s) {
+    return s.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, function (all, k) {
+      if (k.charAt(0) !== "#") return ENT[k];
+      var n = k.charAt(1) === "x" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+      return n > 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : "";
+    });
+  }
+  // text of a string cell: XML entities, then Excel's own _xHHHH_ escapes (for example _x000D_ = carriage return)
+  function cellText(s) { return unesc(s).replace(/_x([0-9A-Fa-f]{4})_/g, function (all, h) { return String.fromCharCode(parseInt(h, 16)); }); }
+  function attr(tag, name) {
+    var m = new RegExp("(?:^|\\s)" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").exec(tag);
+    return m ? unesc(m[1] != null ? m[1] : m[2]) : null;
+  }
+  // text of <si> (shared string) or <is> (inline string): plain <t>, rich text runs <r><t>; furigana <rPh> is left out
+  function siText(xml) {
+    xml = xml.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, "").replace(/<(?:\w+:)?t\b[^>]*\/>/g, "");
+    var out = "", re = /<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/g, m;
+    while ((m = re.exec(xml))) out += cellText(m[1]);
+    return out;
+  }
+
+  // "date", "percent" or "" for a number format (built-in id, or the custom format code)
+  function formatKind(id, code) {
+    if (code == null) {
+      if ((id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58)) return "date";
+      return id === 9 || id === 10 ? "percent" : "";
+    }
+    var c = code.replace(/"[^"]*"/g, "").replace(/\\./g, "").replace(/\[[^\]]*\]/g, "").replace(/[_*]./g, "").toLowerCase();
+    if (c.indexOf("general") >= 0) return "";
+    if (/[0#?]/.test(c)) return c.indexOf("%") >= 0 ? "percent" : "";
+    return /[ymdge]/.test(c) ? "date" : "";
+  }
+  // Excel day number -> "YYYY/MM/DD". 1900 system (with Excel's non-existent 1900/02/29 = 60); date1904 files are shifted.
+  function serialToYmd(n, date1904) {
+    var s = Math.floor(n);
+    if (date1904) s += 1462;
+    if (!(s >= 1 && s <= 2958465)) return null;
+    if (s === 60) return "1900/02/29";
+    if (s < 60) s += 1;
+    var d = new Date(Date.UTC(1899, 11, 30) + s * 86400000);
+    return d.getUTCFullYear() + "/" + ("0" + (d.getUTCMonth() + 1)).slice(-2) + "/" + ("0" + d.getUTCDate()).slice(-2);
+  }
+
+  function styleKinds(xml) {
+    var custom = {}, kinds = [], re = /<(?:\w+:)?numFmt\b([^>]*)>/g, m;
+    while ((m = re.exec(xml))) { var id = attr(m[1], "numFmtId"); if (id != null) custom[id] = attr(m[1], "formatCode") || ""; }
+    var block = /<(?:\w+:)?cellXfs\b[^>]*>([\s\S]*?)<\/(?:\w+:)?cellXfs>/.exec(xml);
+    if (!block) return kinds;
+    re = /<(?:\w+:)?xf\b([^>]*)>/g;
+    while ((m = re.exec(block[1]))) {
+      var f = attr(m[1], "numFmtId") || "0";
+      kinds.push(formatKind(parseInt(f, 10), f in custom ? custom[f] : null));
+    }
+    return kinds;
+  }
+
+  function colIndex(ref) {
+    var m = /^([A-Za-z]{1,3})/.exec(ref || ""), n = 0;
+    if (!m) return -1;
+    for (var i = 0; i < m[1].length; i++) n = n * 26 + (m[1].toUpperCase().charCodeAt(i) - 64);
+    return n - 1;
+  }
+
+  function sheetRows(xml, sst, kinds, date1904) {
+    var rows = [], rowRe = /<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g, rm, nextRow = 0, last = -1;
+    while ((rm = rowRe.exec(xml))) {
+      var rn = parseInt(attr(rm[1], "r") || "", 10), ri = rn >= 1 ? rn - 1 : nextRow;
+      nextRow = ri + 1;
+      if (rm[2] == null) continue;
+      var cells = [], cellRe = /<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g, cm, nextCol = 0;
+      while ((cm = cellRe.exec(rm[2]))) {
+        var ci = colIndex(attr(cm[1], "r"));
+        if (ci < 0) ci = nextCol;
+        nextCol = ci + 1;
+        var text = cm[2] == null ? "" : cellValue(cm[1], cm[2], sst, kinds, date1904);
+        if (text !== "") { while (cells.length < ci) cells.push(""); cells[ci] = text; }  // blank cells stay in place
+      }
+      if (cells.length) { rows[ri] = cells; if (ri > last) last = ri; }
+    }
+    var out = [];
+    for (var i = 0; i <= last; i++) out.push(rows[i] || []);  // blank rows stay too, so row numbers match Excel
+    return out;
+  }
+
+  function cellValue(attrs, inner, sst, kinds, date1904) {
+    var t = attr(attrs, "t") || "n";
+    if (t === "inlineStr") { var is = /<(?:\w+:)?is\b[^>]*>([\s\S]*?)<\/(?:\w+:)?is>/.exec(inner); return is ? siText(is[1]) : ""; }
+    var vm = /<(?:\w+:)?v\b[^>]*>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner), v = vm ? vm[1] : "";
+    if (t === "s") { var s = sst[parseInt(v, 10)]; return s == null ? "" : s; }
+    if (t === "str" || t === "e") return cellText(v);
+    if (t === "b") return v.trim() === "1" ? "TRUE" : "FALSE";
+    if (t === "d") return unesc(v).trim().replace(/^(\d{4}-\d\d-\d\d)T.*$/, "$1");
+    v = unesc(v).trim();
+    if (v === "") return "";
+    var num = Number(v), kind = kinds[parseInt(attr(attrs, "s") || "0", 10)] || "";
+    if (!isFinite(num)) return v;
+    if (kind === "date") { var ymd = serialToYmd(num, date1904); if (ymd) return ymd; }
+    if (kind === "percent") return String(Math.round(num * 100 * 1e6) / 1e6) + "%";
+    return Number.isInteger(num) && Math.abs(num) < 1e15 ? String(num) : v;
+  }
+
+  function partPath(target) {
+    var parts = (target.charAt(0) === "/" ? target.slice(1) : "xl/" + target).split("/"), out = [];
+    parts.forEach(function (p) { if (p === "..") out.pop(); else if (p !== "." && p !== "") out.push(p); });
+    return out.join("/").toLowerCase();
+  }
+
+  // -> Promise of {rows: [[string]], sheet: name of the sheet that was read, sheets: number of sheets in the file}
+  function readXlsx(bytes) {
+    var zip, sheets = [], date1904 = false, rels = {}, byType = {};
+    function part(name) { var ent = zip[name]; return ent ? zipRead(bytes, ent).then(xmlText) : Promise.resolve(null); }
+    return Promise.resolve().then(function () {
+      var kind = fileKind(bytes);
+      if (kind === "ole") throw new Error(MSG_XLS);
+      if (kind !== "zip") throw new Error(MSG_XLSX_BAD);
+      zip = zipEntries(bytes);
+      if (!zip["xl/workbook.xml"]) throw new Error(MSG_XLSX_BAD);
+      return Promise.all([part("xl/workbook.xml"), part("xl/_rels/workbook.xml.rels")]);
+    }).then(function (x) {
+      var wb = x[0], re = /<(?:\w+:)?sheet\b([^>]*?)\/?>/g, m;
+      while ((m = re.exec(wb))) sheets.push({name: attr(m[1], "name") || "", rid: attr(m[1], "(?:\\w+:)?id"), state: attr(m[1], "state") || "visible"});
+      var pr = /<(?:\w+:)?workbookPr\b([^>]*)>/.exec(wb), d = pr ? attr(pr[1], "date1904") : null;
+      date1904 = d === "1" || d === "true";
+      re = /<(?:\w+:)?Relationship\b([^>]*?)\/?>/g;
+      while (x[1] && (m = re.exec(x[1]))) {
+        var target = attr(m[1], "Target"), type = (attr(m[1], "Type") || "").replace(/^.*\//, "");
+        if (target == null || attr(m[1], "TargetMode") === "External") continue;
+        rels[attr(m[1], "Id")] = partPath(target);
+        if (!(type in byType)) byType[type] = partPath(target);
+      }
+      if (!sheets.length) throw new Error(MSG_XLSX_BAD);
+      var sheet = sheets.filter(function (s) { return s.state === "visible"; })[0] || sheets[0];
+      var path = rels[sheet.rid] || "xl/worksheets/sheet1.xml";
+      if (!zip[path]) throw new Error(MSG_XLSX_BAD);
+      return Promise.all([part(path), part(byType.sharedStrings || "xl/sharedstrings.xml"), part(byType.styles || "xl/styles.xml"), sheet.name]);
+    }).then(function (x) {
+      var sst = [], re = /<(?:\w+:)?si\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g, m;
+      while (x[1] && (m = re.exec(x[1]))) sst.push(m[1] == null ? "" : siText(m[1]));
+      return {rows: sheetRows(x[0], sst, x[2] ? styleKinds(x[2]) : [], date1904), sheet: x[3], sheets: sheets.length};
+    });
+  }
+
+  function readCsv(input) { return {rows: parseRows(decode(input)), source: {kind: "csv"}}; }
+  // bytes (Uint8Array) or text, and the file name -> Promise of {rows, source}. The file type is decided by its first bytes.
+  function readFile(input, name) {
+    var kind = fileKind(input), ext = /\.([A-Za-z0-9]+)$/.exec(name || "");
+    ext = ext ? ext[1].toLowerCase() : "";
+    if (kind === "ole" || (kind !== "zip" && ext === "xls")) return Promise.reject(new Error(MSG_XLS));
+    if (kind === "zip") return readXlsx(input).then(function (x) { return {rows: x.rows, source: {kind: "xlsx", sheet: x.sheet, sheets: x.sheets}}; });
+    if (ext === "xlsx" || ext === "xlsm") return Promise.reject(new Error(MSG_XLSX_BAD));
+    return Promise.resolve().then(function () { return readCsv(input); });
+  }
+  function checkXlsx(bytes, policy, role) {
+    return readXlsx(bytes).then(function (x) { return checkRows(x.rows, policy, role, {kind: "xlsx", sheet: x.sheet, sheets: x.sheets}); });
+  }
+  function checkFile(input, name, policy, role) {
+    return readFile(input, name).then(function (x) { return checkRows(x.rows, policy, role, x.source); });
+  }
+
+  // ---- results as CSV (one row per finding; UTF-8 with BOM and CRLF so Excel opens it as is) ----
+  function verdictOf(r) { return r.input_errors.length ? "読めない" : (!r.ok ? "誤りあり" : (r.warnings.length ? "注意" : "問題なし")); }
+  function csvField(v) {
+    var s = String(v == null ? "" : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;  // so Excel shows the text and does not run it as a formula
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function findingsCsv(rep) {
+    var lines = [["請求書番号", "行", "発行者", "判定", "種類", "誤りの名前", "説明", "正しい金額"]];
+    rep.results.forEach(function (r) {
+      var head = [r.invoice_id, r.row, r.issuer || "", verdictOf(r)];
+      if (r.input_errors.length) { r.input_errors.forEach(function (e) { lines.push(head.concat(["読めない", "", e, ""])); }); return; }
+      var found = r.errors.concat(r.warnings);
+      if (!found.length) { lines.push(head.concat(["", "", "", ""])); return; }
+      found.forEach(function (m) { lines.push(head.concat([m.level === "error" ? "誤り" : "注意", m.code, m.message_ja, m.correct_ja || ""])); });
+    });
+    return "\uFEFF" + lines.map(function (l) { return l.map(csvField).join(","); }).join("\r\n") + "\r\n";
+  }
+
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;"}[c]; }); }
+  function reportTable(rep) {
+    var s = rep.summary, src = rep.source || {kind: "csv"}, xl = src.kind === "xlsx";
+    var h = ["<p>請求書 " + s.invoices + " 件 / 問題なし " + s.ok + " 件 / <b>誤りあり " + s.with_errors + " 件</b> / 注意だけ " + s.with_warnings + " 件</p>",
+      "<table><thead><tr><th>請求書番号</th><th>" + (xl ? "Excelの行" : "CSVの行") + "</th><th>発行者</th><th>結果</th><th>内容</th></tr></thead><tbody>"];
+    if (xl) h.splice(1, 0, "<p class='small'>読んだシート: 「" + esc(src.sheet) + "」" + (src.sheets > 1 ? "(このファイルにはシートが " + esc(src.sheets) + " 枚あります。検査したのはこの1枚だけです)" : "") + "</p>");
+    rep.results.forEach(function (r) {
+      var cls, verdict, body;
+      verdict = verdictOf(r);
+      if (r.input_errors.length) { cls = "ng"; body = r.input_errors.map(esc).join("<br>"); }
+      else {
+        cls = !r.ok ? "ng" : (r.warnings.length ? "warn" : "ok");
+        body = r.errors.concat(r.warnings).map(function (m) { return "<code>" + esc(m.code) + "</code> " + esc(m.message_ja); }).join("<br>");
+      }
+      h.push("<tr class='" + cls + "'><td>" + esc(r.invoice_id) + "</td><td>" + esc(r.row) + "</td><td>" + esc(r.issuer || "") + "</td><td>" + verdict + "</td><td>" + (body || "—") + "</td></tr>");
+    });
+    h.push("</tbody></table>");
+    if (rep.skipped_rows.length) h.push("<p class='small'>飛ばした行: " + rep.skipped_rows.map(function (p) { return esc(p.row); }).join(", ") + "</p>");
+    var p = rep.checker.policy;
+    h.push("<p class='small'>検査の設定: " + (p ? "社内規則 " + esc(RJA[p.rounding]) + "・" + esc(BJA[p.price_basis]) : "社内規則なし(切捨て・四捨五入・切上げのどれでも可)") + " / jp-invoice-check " + esc(rep.checker.version) + "</p>");
+    return h.join("\n");
+  }
+
+  var api = {VERSION: VERSION, expectedTax: expectedTax, corporateCheckDigit: corporateCheckDigit, checkRegistrationNumber: checkRegistrationNumber,
+    checkInvoice: checkInvoice, parseCsv: parseCsv, checkCsv: checkCsv, checkRows: checkRows, reportTable: reportTable, esc: esc,
+    fileKind: fileKind, readCsv: readCsv, readXlsx: readXlsx, readFile: readFile, checkXlsx: checkXlsx, checkFile: checkFile,
+    serialToYmd: serialToYmd, formatKind: formatKind, findingsCsv: findingsCsv};
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.JPInvoice = api;
+})(this);
+
+</script>
+<script>
+/* 現場の書類(genba-shorui)の中心: 現場のメモ → 日報 → 見積 → 請求書(適格請求書)。
+   通信しない・標準の部品だけ。請求書の検査は jp-invoice-check と同じ決まり(JPInvoice)を使う。MIT・nexus-tools */
+(function (root) {
+  "use strict";
+  var VERSION = "0.6.2";
+  var MAX_ITEMS = 300;              // 1つの書類の品目の上限(大きすぎる入力で固まらないため)
+  var MAX_YEN = 100000000000;       // 1行の金額の上限 1,000億円(打ち間違いを止める)
+  var J = root.JPInvoice || (typeof require === "function" ? require("./jpinvoice_core.js") : null);
+
+  function nfkc(s) { return String(s == null ? "" : s).normalize("NFKC"); }
+  function err(m) { var e = new Error(m); e.ja = true; return e; }
+
+  // 単位(よく使うもの)。数字の直後に来たら単位として読む
+  var UNITS = ["m2", "m²", "㎡", "平米", "m3", "㎥", "m", "メートル", "本", "枚", "箇所", "ヶ所", "か所", "カ所", "個", "台", "式", "人工", "人", "日", "時間", "h", "kg", "t", "袋", "缶", "巻", "セット", "組", "坪", "回", "件", "缶"];
+  var UNIT_NORMAL = {"m2": "㎡", "m²": "㎡", "平米": "㎡", "m3": "㎥", "メートル": "m", "ヶ所": "箇所", "か所": "箇所", "カ所": "箇所", "h": "時間"};
+
+  // 数量は小数2桁まで(12.5㎡ など)。内部は100倍した整数で持ち、丸めの誤差を出さない
+  function parseQty(s) {
+    var t = nfkc(s).replace(/,/g, "").trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+    var p = t.split("."), frac = (p[1] || "").padEnd(2, "0");
+    return parseInt(p[0], 10) * 100 + parseInt(frac || "0", 10);
+  }
+  function parseYen(s) {
+    var t = nfkc(s).replace(/[,円¥\\\s]/g, "");
+    var m = /^(\d+)(万)?$/.exec(t);
+    if (!m) return null;
+    var v = parseInt(m[1], 10) * (m[2] ? 10000 : 1);
+    return Number.isSafeInteger(v) ? v : null;
+  }
+  function qtyText(q100) { var i = Math.floor(q100 / 100), f = q100 % 100; return f ? i + "." + String(f).padStart(2, "0").replace(/0$/, "") : String(i); }
+
+  // 1行の金額 = 数量 × 単価。円未満は切り捨て(小数の数量のときだけ起きる)
+  function lineAmount(item) {
+    var v = Math.floor(item.qty100 * item.unit_price / 100);
+    if (!Number.isSafeInteger(v) || v > MAX_YEN) throw err("「" + item.description + "」の金額が大きすぎます(1行 " + MAX_YEN.toLocaleString("ja-JP") + "円まで)。");
+    return v;
+  }
+
+  // メモの1行を品目に読む。例: 「クロス張替え 12.5㎡ @1,200」「解体 1式 3万円」「養生 2日 × 8000」
+  // 数量と単価が読めない行は品目にせず、日報の「作業の記録」に残す(勝手に値段を作らない)
+  var UNIT_RE = UNITS.slice().sort(function (a, b) { return b.length - a.length; }).map(function (u) { return u.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|");
+  var LINE_RE = new RegExp("^(.+?)[\\s ]+(\\d[\\d,]*(?:\\.\\d{1,2})?)\\s*(" + UNIT_RE + ")\\s*(?:[@×xX*]|単価)\\s*([\\d,]+(?:万)?)\\s*円?\\s*$");
+  var LINE_RE2 = new RegExp("^(.+?)[\\s ]+(\\d[\\d,]*(?:\\.\\d{1,2})?)\\s*(" + UNIT_RE + ")\\s+([\\d,]+(?:万)?)\\s*円\\s*$");
+  // 見積の内訳(改正建設業法 2025-12-12 全面施行: 材料費・労務費・法定福利費などの内訳を明示した見積は努力義務)。
+  // 行の頭か終わりに [材料] [労務] [法定福利] [安全] [建退共] を書くと、その区分で集計する。「人工」は労務費とみなす
+  var CATEGORIES = ["材料費", "労務費", "法定福利費", "安全衛生経費", "建退共掛金", "その他"];
+  var CAT_TAG = {"材料": "材料費", "材料費": "材料費", "材": "材料費", "労務": "労務費", "労務費": "労務費", "法定福利": "法定福利費", "法定福利費": "法定福利費", "福利": "法定福利費",
+    "安全": "安全衛生経費", "安全衛生": "安全衛生経費", "安全衛生経費": "安全衛生経費", "建退共": "建退共掛金", "建退共掛金": "建退共掛金", "その他": "その他", "経費": "その他"};
+  var CAT_RE = /[\[【]\s*(材料費|材料|材|労務費|労務|法定福利費|法定福利|福利|安全衛生経費|安全衛生|安全|建退共掛金|建退共|その他|経費)\s*[\]】]/;
+  function parseLine(line) {
+    var t = nfkc(line).trim();
+    if (!t) return null;
+    var cm = CAT_RE.exec(t), category = cm ? CAT_TAG[cm[1]] : null;
+    if (cm) t = t.replace(CAT_RE, " ").replace(/\s+/g, " ").trim();
+    var reduced = /※|軽減/.test(t);
+    t = t.replace(/※|\(軽減\)|軽減/g, "").trim();
+    var m = LINE_RE.exec(t) || LINE_RE2.exec(t);
+    if (!m) return {note: nfkc(line).trim()};
+    var qty = parseQty(m[2]), price = parseYen(m[4]);
+    if (qty == null || price == null || qty === 0) return {note: nfkc(line).trim()};
+    var unit = UNIT_NORMAL[m[3]] || m[3];
+    if (!category && unit === "人工") category = "労務費";
+    var it = {description: m[1].trim(), qty100: qty, unit: unit, unit_price: price, rate: reduced ? 8 : 10, reduced: reduced};
+    if (category) it.category = category;
+    return {item: it};
+  }
+
+  function parseMemo(text) {
+    var lines = nfkc(text).split(/\r?\n/), items = [], notes = [];
+    lines.forEach(function (l) {
+      var r = parseLine(l);
+      if (!r) return;
+      if (r.item) items.push(r.item); else notes.push(r.note);
+    });
+    if (items.length > MAX_ITEMS) throw err("品目が多すぎます(" + items.length + "件)。1つの書類は " + MAX_ITEMS + " 件までです。");
+    return {items: items, notes: notes};
+  }
+
+  // ---- 日報 ----
+  function makeReport(input) {
+    input = input || {};
+    var site = nfkc(input.site).trim();
+    if (!site) throw err("現場名を入れてください。");
+    var date = nfkc(input.date).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date + "T00:00:00Z")) || new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date) throw err("日付は 2026-11-16 の形で、暦にある日を入れてください。");
+    var memo = parseMemo(input.memo || "");
+    var workers = (input.workers || []).map(function (w) {
+      var name = nfkc(w.name).trim(), h = parseQty(w.hours == null ? "" : String(w.hours));
+      if (!name) throw err("作業した人の名前が空です。");
+      if (h == null || h > 2400) throw err(name + " さんの作業時間は 0〜24 の数で入れてください(例: 8 や 7.5)。");
+      return {name: name, hours100: h};
+    });
+    return {kind: "report", site: site, date: date, weather: nfkc(input.weather).trim(), workers: workers,
+      notes: memo.notes, items: memo.items, photos: (input.photos || []).map(function (p) { return nfkc(p).trim(); }).filter(Boolean)};
+  }
+
+  // ---- 見積(日報の品目をそのまま流す。打ち直さない) ----
+  function makeEstimate(report, opts) {
+    opts = opts || {};
+    var items = (report.items || []).map(function (it) {
+      var c = {description: it.description, qty100: it.qty100, unit: it.unit, unit_price: it.unit_price, rate: it.rate, reduced: !!it.reduced, category: it.category || "その他"};
+      c.amount = lineAmount(c);
+      return c;
+    });
+    if (!items.length) throw err("見積にする品目がありません。メモに「品名 数量単位 @単価」の行を書いてください(例: クロス張替え 12㎡ @1200)。");
+    var est = {kind: "estimate", site: report.site, date: opts.date || report.date, buyer: nfkc(opts.buyer).trim(),
+      valid_days: opts.valid_days || 30, price_basis: "exclusive", rounding: opts.rounding || "floor", items: items};
+    est.totals = totalsByRate(items, est.price_basis, est.rounding);
+    est.breakdown = breakdown(items);
+    est.notices = breakdownNotices(est.breakdown, items);
+    return est;
+  }
+
+  // 区分ごとの税抜の合計(書いた区分だけ。0円の区分は出さない)
+  function breakdown(items) {
+    var sums = {};
+    items.forEach(function (it) { var k = it.category || "その他"; sums[k] = (sums[k] || 0) + it.amount; });
+    return CATEGORIES.filter(function (k) { return sums[k] != null; }).map(function (k) { return {category: k, amount: sums[k]}; });
+  }
+  // お知らせ(止めない)。法律の判断はしない。内訳を書くかは使う人が決める
+  function breakdownNotices(bd, items) {
+    var has = {}, out = [];
+    bd.forEach(function (b) { has[b.category] = true; });
+    if (!has["労務費"]) out.push({code: "I_LABOR_NOT_SHOWN", message_ja: "労務費の内訳がありません。改正建設業法(2025-12-12 全面施行)で、材料費・労務費などの内訳を明示した見積は努力義務です。行に [労務] を付けるか、単位を「人工」にすると分けて出します。"});
+    if (has["労務費"] && !has["法定福利費"]) out.push({code: "I_WELFARE_NOT_SHOWN", message_ja: "法定福利費(一人親方は「法定福利費相当額」)の行がありません。見積の内訳に入れる経費の1つです。入れる場合は行に [法定福利] を付けてください。"});
+    var days = (items || []).filter(function (it) { return it.unit === "人工"; });
+    if (days.length) {
+      var shown = days.slice(0, 5).map(function (it) { return it.description + " " + it.unit_price.toLocaleString("ja-JP") + "円"; }).join("、") + (days.length > 5 ? " ほか" + (days.length - 5) + "行" : "");
+      out.push({code: "I_LABOR_DAY_RATE", message_ja: "1人工あたりの単価: " + shown + "。公共工事設計労務単価(国土交通省・令和8年3月から適用・8時間あたり)は、事業主が負担する必要経費(法定福利費の事業主負担分・安全管理費など)を含まない値で、それを加えた参考値は括弧書きで別に示されています。単価を比べるときは、どちらの値と比べているかを確かめてください(このアプリは金額の妥当さを判断しません)。"});
+    }
+    // 0.6.1(0.6.2 で和歌山県の「0」と建退共の注記): 労務費と法定福利費まで分けている人にだけ、公共工事で求められる5項目の残りを知らせる(止めない・発注者ごとの決まりは判断しない)
+    if (has["労務費"] && has["法定福利費"]) {
+      var five = ["労務費", "材料費", "法定福利費", "安全衛生経費", "建退共掛金"], miss = five.filter(function (k) { return !has[k]; });
+      if (miss.length) out.push({code: "I_PUBLIC_FIVE_ITEMS", message_ja: "公共工事の見積内訳書では、労務費・材料費・法定福利費・安全衛生経費・建退共掛金の5項目をすべて書くよう求める発注者があります(例: 福島県は令和8年6月1日以降に入札公告する県の工事で、書いていない内訳書は原則無効。出せない項目は「計上不可」などと書く。和歌山県の入札の Q&A は、該当がない経費は空欄にせず「0」と書く)。書き方は出す先の決まりに合わせてください。建退共掛金は、元請などが証紙の交付の事務を引き受けている場合は計上しないことがあります(国土交通省「労務費に関する基準」の運用方針)。この見積に無い項目: " + miss.join("・") + "。民間の工事で書くかは使う人が決めます(このアプリは発注者ごとの決まりは判断しません)。"});
+    }
+    return out;
+  }
+
+  // 税率ごとに合計してから1回だけ端数処理する(品目ごとに丸めない)
+  function totalsByRate(items, basis, rounding) {
+    var sums = {};
+    items.forEach(function (it) { sums[it.rate] = (sums[it.rate] || 0) + it.amount; });
+    return Object.keys(sums).map(Number).sort(function (a, b) { return b - a; }).map(function (rate) {
+      return {rate: rate, amount: sums[rate], tax: J.expectedTax(sums[rate], rate, basis, rounding)};
+    });
+  }
+
+  // ---- 請求書(適格請求書)。作ったら jp-invoice-check と同じ決まりで検査して返す ----
+  function makeInvoice(estimate, issuer, opts) {
+    opts = opts || {};
+    issuer = issuer || {};
+    var inv = {
+      issuer: {name: nfkc(issuer.name).trim(), registration_number: nfkc(issuer.registration_number).replace(/[\s\-‐−ー―]/g, "").toUpperCase()},
+      buyer: {name: nfkc(opts.buyer || estimate.buyer).trim()},
+      date: opts.date || estimate.date,
+      price_basis: estimate.price_basis, rounding: estimate.rounding,
+      items: estimate.items.map(function (it) { return {description: it.description + "(" + qtyText(it.qty100) + it.unit + " × " + it.unit_price.toLocaleString("ja-JP") + "円)", amount: it.amount, rate: it.rate, reduced: it.reduced}; }),
+      totals: estimate.totals.map(function (t) { return {rate: t.rate, amount: t.amount, tax: t.tax}; })
+    };
+    var check = J.checkInvoice(inv, null, "issue");
+    var total = inv.totals.reduce(function (s, t) { return s + t.amount + t.tax; }, 0);
+    return {kind: "invoice", site: estimate.site, invoice: inv, check: check, grand_total: total};
+  }
+
+
+  // ---- 話した文を行に分ける(0.5.0・戦略 0h「話すだけで日報・見積」) ----
+  // スマホのキーボードの音声入力で話すと「クロス張り替え12.5平米単価1200円次養生一式8000円」のように
+  // 1続きの文になる。それを「1行に1つ」のメモに直す。このページ自体は音声を扱わない(声は OS のキーボードが文字にする)。
+  // 読めない所は書き換えず、そのまま「作業の記録」に残る(値段を作らない)。
+  var KNUM = {"〇": 0, "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9};
+  function kanjiToInt(k) {
+    var total = 0, sect = 0, cur = 0, seen = false;
+    for (var i = 0; i < k.length; i++) {
+      var c = k[i];
+      if (c in KNUM) { cur = cur * 10 + KNUM[c]; seen = true; }
+      else if (c === "十" || c === "百" || c === "千") { sect += (cur || 1) * (c === "十" ? 10 : c === "百" ? 100 : 1000); cur = 0; seen = true; }
+      else if (c === "万") { total += (sect + cur || 1) * 10000; sect = 0; cur = 0; seen = true; }
+      else return null;
+    }
+    return seen ? total + sect + cur : null;
+  }
+  var SPOKEN_UNITS = [["平米", "㎡"], ["平方メートル", "㎡"], ["立米", "㎥"], ["立方メートル", "㎥"], ["メーター", "m"], ["メートル", "m"], ["にんく", "人工"], ["ニンク", "人工"]];
+  // 区切り: 「。」・改行・「改行」「次の行」「それから」「それと」、「次」「つぎ」は「次回」「次第」などの言葉の頭では区切らない
+  var SEP_RE = /[。\n]|(?:改行|次の行|それから|それと)(?:は|に)?[、\s]*|(?:次|つぎ)(?![回第期週月年号の日])(?:は|に)?[、\s]*/;
+  var SPOKEN_TAG_RE = /^(材料費?|労務費?|法定福利費?|安全衛生経費|安全衛生|安全|建退共掛金|建退共)(?:で|は)?[、,\s]+/;
+  function speechLine(seg) {
+    var t = seg.replace(/[、,]\s*/g, " ").replace(/\s+/g, " ").trim().replace(/(です|でした|になります)$/, "").trim();
+    if (!t) return "";
+    var reduced = /(※|軽減(税率)?)$/.test(t);
+    if (reduced) t = t.replace(/\s*(※|軽減(税率)?)$/, "");
+    var tag = "", m = SPOKEN_TAG_RE.exec(t);
+    if (m) { tag = "[" + m[1] + "] "; t = t.slice(m[0].length); }
+    SPOKEN_UNITS.forEach(function (u) { t = t.split(u[0]).join(u[1]); });
+    // 漢数字は、単位か「円」の直前・「単価」の直後だけ数字に直す(一宮・三菱などの名前は触らない)
+    var unitAlt = UNIT_RE + "|円";
+    t = t.replace(new RegExp("(?<![\\d〇零一二三四五六七八九十百千万])([〇零一二三四五六七八九十百千万]+)(?=\\s*(?:" + unitAlt + "))", "g"), function (a, k) { var v = kanjiToInt(k); return v == null ? a : String(v); });
+    t = t.replace(/(単価|@)\s*([〇零一二三四五六七八九十百千万]+)/g, function (a, w, k) { var v = kanjiToInt(k); return v == null ? a : w + v; });
+    t = t.replace(/(\d+)\s*点\s*(\d{1,2})(?!\d)/g, "$1.$2");             // 12点5 → 12.5
+    t = t.replace(/\s*(?:かける|掛ける|カケル)\s*(?=\d)/g, " × ");
+    t = t.replace(/\s*単価\s*/g, " @");
+    t = t.replace(/@\s*([\d,]+万?)\s*円/g, "@$1");
+    // 品名と数量の間に空白を入れる(「クロス張り替え12.5㎡ @1200」→「クロス張り替え 12.5㎡ @1200」)
+    var re = new RegExp("^(.*?\\D)\\s*(\\d[\\d,]*(?:\\.\\d{1,2})?\\s*(?:" + UNIT_RE + ")\\s*(?:(?:[@×xX*])\\s*[\\d,]+万?\\s*円?|\\s+[\\d,]+万?\\s*円|[\\d,]+万?\\s*円))$");
+    var q = re.exec(t);
+    if (q) {
+      var rest = q[2].replace(new RegExp("^(\\d[\\d,]*(?:\\.\\d{1,2})?\\s*(?:" + UNIT_RE + "))\\s*(?=[\\d])"), "$1 ");
+      t = q[1].trim() + " " + rest;
+    }
+    return tag + t.replace(/\s+/g, " ").trim() + (reduced ? " ※" : "");
+  }
+  function fromSpeech(text) {
+    var s = nfkc(text);
+    if (s.length > 20000) throw err("話した文が長すぎます(2万文字まで)。分けて入れてください。");
+    // 区切りの言葉で行に分ける。区切りの言葉そのものは残さない
+    var out = [], rest = s;
+    while (rest.length) {
+      var m = SEP_RE.exec(rest);
+      if (!m) { out.push(rest); break; }
+      out.push(rest.slice(0, m.index));
+      rest = rest.slice(m.index + m[0].length);
+    }
+    return out.map(speechLine).filter(Boolean).join("\n");
+  }
+
+  // メモ1つから3つの書類をまとめて作る(画面とテストの入口)
+  function fromMemo(input, issuer, opts) {
+    var r = makeReport(input), e = makeEstimate(r, opts), i = makeInvoice(e, issuer, opts);
+    return {report: r, estimate: e, invoice: i};
+  }
+
+  // ---- 0.6.0 自社の設定(屋号・住所・電話・登録番号・振込先・ロゴ・印影・下の一言・色・品目の表の列の順) ----
+  // 端末の中(ブラウザの保存領域)と、JSON のファイルに書き出して別の端末へ移す。どこにも送らない
+  var COLUMNS = ["品名", "数量", "単価", "金額", "税率"];      // 品目の表に出せる列
+  var COLUMNS_REQUIRED = ["品名", "金額", "税率"];             // 外せない列(請求書の取引の内容・税率)
+  var DEFAULT_ACCENT = "#1f5fa8";
+  var MAX_IMAGE = 1500000;                                       // 画像1つ(data URL)約1.5MB まで
+  var SETTINGS_LIMITS = {name: 100, regno: 20, address: 200, phone: 40, bank: 300, footer: 500};
+  function defaultSettings() {
+    return {name: "", regno: "", address: "", phone: "", bank: "", footer: "", logo: "", seal: "", accent: DEFAULT_ACCENT, columns: COLUMNS.slice()};
+  }
+  function cleanImage(v) {
+    v = String(v == null ? "" : v);
+    return v.length <= MAX_IMAGE && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : "";
+  }
+  function normalizeSettings(raw) {
+    raw = raw && typeof raw === "object" ? raw : {};
+    var s = defaultSettings();
+    Object.keys(SETTINGS_LIMITS).forEach(function (k) {
+      if (raw[k] != null) s[k] = String(raw[k]).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, SETTINGS_LIMITS[k]);
+    });
+    s.logo = cleanImage(raw.logo); s.seal = cleanImage(raw.seal);
+    if (/^#[0-9a-fA-F]{6}$/.test(String(raw.accent || ""))) s.accent = String(raw.accent).toLowerCase();
+    if (Array.isArray(raw.columns)) {
+      var cols = [];
+      raw.columns.forEach(function (c) { c = String(c); if (COLUMNS.indexOf(c) >= 0 && cols.indexOf(c) < 0) cols.push(c); });
+      COLUMNS_REQUIRED.forEach(function (c) { if (cols.indexOf(c) < 0) cols.push(c); });   // 外せない列は必ず残す
+      s.columns = cols;
+    }
+    return s;
+  }
+  // 先に出た軽い版(0.6.0 初版・保存名 genba-shorui:company:v1)の設定を引き継ぐ。名前と登録番号は持たないので空のまま
+  var OLD_COLORS = {blue: "#1f5fa8", green: "#2e7d4f", brown: "#8a4b2a", black: "#1d2430"};
+  function migrateCompany(old) {
+    old = old && typeof old === "object" ? old : {};
+    return normalizeSettings({address: old.address, phone: old.phone, bank: old.bank, footer: old.note,
+      logo: old.logo, seal: old.seal, accent: OLD_COLORS[old.color] || DEFAULT_ACCENT});
+  }
+  // 書き出し: {app, type, format, version, exported_at, settings, paper}
+  function exportSettings(settings, paper, now) {
+    return JSON.stringify({app: "genba-shorui", type: "settings", format: 1, version: VERSION, exported_at: (now || new Date()).toISOString(),
+      settings: normalizeSettings(settings), paper: paper ? normalizePaper(paper) : null}, null, 2);
+  }
+  function importSettings(text) {
+    var o;
+    if (String(text || "").length > 8000000) throw err("設定のファイルが大きすぎます。");
+    try { o = typeof text === "string" ? JSON.parse(text) : text; } catch (e) { throw err("設定のファイル(JSON)として読めませんでした。このアプリの「設定を書き出す」で作ったファイルを選んでください。"); }
+    if (!o || o.app !== "genba-shorui" || o.type !== "settings") throw err("このアプリの設定のファイルではありません(「設定を書き出す」で作ったファイルを選んでください)。");
+    if (o.format !== 1) throw err("新しい版で作った設定のファイルです。アプリを新しくしてから読み込んでください。");
+    var notes = [];
+    var raw = o.settings || {};
+    ["logo", "seal"].forEach(function (k) { if (raw[k] && !cleanImage(raw[k])) notes.push((k === "logo" ? "ロゴ" : "印影") + "の画像は読めない形か大きすぎるため、読み込みませんでした。"); });
+    return {settings: normalizeSettings(raw), paper: o.paper ? normalizePaper(o.paper) : null, notes: notes};
+  }
+
+  // ---- 0.6.0 書類の中身を差し込み用の値にする(Excel のひな形と紙の用紙で同じものを使う) ----
+  var KIND_TITLE = {report: "作業日報", estimate: "御見積書", invoice: "請求書"};
+  function honorific(n) { n = String(n || "").trim(); return !n ? "" : (/(様|御中|殿)$/.test(n) ? n : n + " 様"); }
+  function dateJa(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? m[1] + "年" + (+m[2]) + "月" + (+m[3]) + "日" : String(d || ""); }
+  function docData(out, settings, kind) {
+    var s = normalizeSettings(settings), r = out.report, e = out.estimate, iv = out.invoice, inv = iv.invoice, by = {};
+    kind = KIND_TITLE[kind] ? kind : "invoice";
+    e.totals.forEach(function (t) { by[t.rate] = t; });
+    var reduced = e.items.some(function (it) { return it.reduced; });
+    var fields = {
+      "書類名": KIND_TITLE[kind], "現場名": r.site, "日付": dateJa(kind === "report" ? r.date : inv.date), "天気": r.weather,
+      "お客様": honorific(inv.buyer.name), "自分の名前": inv.issuer.name, "登録番号": inv.issuer.registration_number,
+      "住所": s.address, "電話": s.phone, "振込先": kind === "invoice" ? s.bank : "", "備考": s.footer,
+      "合計": e.totals.reduce(function (a, t) { return a + t.amount; }, 0),
+      "10%対象": by[10] ? by[10].amount : 0, "消費税10%": by[10] ? by[10].tax : 0,
+      "8%対象": by[8] ? by[8].amount : 0, "消費税8%": by[8] ? by[8].tax : 0,
+      "請求金額": iv.grand_total, "軽減の注記": reduced ? "※は軽減税率(8%)の対象です。" : "",
+      "作業した人": r.workers.map(function (w) { return w.name + " " + qtyText(w.hours100) + "時間"; }).join("、"),
+      "作業の記録": r.notes.join("、"), "有効期限": kind === "estimate" ? "発行から" + e.valid_days + "日" : ""
+    };
+    var items = e.items.map(function (it, i) {
+      return {"No": i + 1, "品名": it.description + (it.reduced ? " ※" : ""), "数量": it.qty100 / 100, "単位": it.unit, "単価": it.unit_price,
+        "金額": it.amount, "税率": it.rate + "%" + (it.reduced ? "(軽減)" : ""), "区分": it.category || "その他"};
+    });
+    return {kind: kind, fields: fields, items: items, rates: e.totals.map(function (t) { return t.rate; })};
+  }
+
+  // ---- 0.6.0 紙の用紙に印字する時の配置(用紙の左上から mm)。端末の中と設定の JSON に残す ----
+  var PAPERS = {A4: {w: 210, h: 297, label: "A4(210×297mm)"}, B5: {w: 182, h: 257, label: "B5(182×257mm)"}};
+  var PAPER_ITEM_KEYS = ["No", "品名", "数量", "単位", "単価", "金額", "税率"];
+  function num(v, lo, hi, d) { v = Number(v); if (!isFinite(v)) return d; return Math.round(Math.min(hi, Math.max(lo, v)) * 10) / 10; }
+  function defaultPaper() { return {format: 1, paper: "A4", kind: "invoice", dx: 0, dy: 0, font: 10.5, pitch: 7, rows: 10, fields: []}; }
+  function normalizePaper(raw) {
+    if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch (e) { raw = null; } }
+    raw = raw && typeof raw === "object" ? raw : {};
+    var p = defaultPaper();
+    if (PAPERS[raw.paper]) p.paper = raw.paper;
+    if (KIND_TITLE[raw.kind]) p.kind = raw.kind;
+    p.dx = num(raw.dx, -30, 30, 0); p.dy = num(raw.dy, -30, 30, 0);
+    p.font = num(raw.font, 6, 28, 10.5); p.pitch = num(raw.pitch, 3, 40, 7); p.rows = Math.round(num(raw.rows, 1, 60, 10));
+    var size = PAPERS[p.paper], keys = {};
+    FIELD_KEYS_ALL().forEach(function (k) { keys[k] = true; });
+    p.fields = (Array.isArray(raw.fields) ? raw.fields : []).filter(function (f) { return f && keys[f.key]; }).slice(0, 80).map(function (f) {
+      var o = {key: String(f.key), x: num(f.x, 0, size.w, 10), y: num(f.y, 0, size.h, 10)};
+      if (f.size != null) o.size = num(f.size, 6, 28, p.font);
+      return o;
+    });
+    return p;
+  }
+  function serializePaper(p) { return JSON.stringify(normalizePaper(p)); }
+  function FIELD_KEYS_ALL() {
+    return ["書類名", "現場名", "日付", "天気", "お客様", "自分の名前", "登録番号", "住所", "電話", "振込先", "備考", "合計", "10%対象", "消費税10%", "8%対象", "消費税8%", "請求金額", "軽減の注記", "作業した人", "作業の記録", "有効期限"].concat(PAPER_ITEM_KEYS);
+  }
+  function yenText(v) { return typeof v === "number" ? v.toLocaleString("ja-JP") : String(v == null ? "" : v); }
+  // 印字する文字と位置(mm・ずれの補正込み)。品目の列は「行の間隔」ずつ下へ、決めた行数まで
+  function paperTexts(layout, data) {
+    var p = normalizePaper(layout), out = [], warn = [], n = data.items.length;
+    p.fields.forEach(function (f) {
+      var size = f.size || p.font;
+      if (PAPER_ITEM_KEYS.indexOf(f.key) >= 0) {
+        data.items.slice(0, p.rows).forEach(function (it, i) {
+          var v = it[f.key];
+          if (v === "" || v == null) return;
+          out.push({key: f.key, text: f.key === "数量" ? qtyText(Math.round(v * 100)) : yenText(v), x: f.x + p.dx, y: f.y + p.pitch * i + p.dy, size: size, align: /^(数量|単価|金額)$/.test(f.key) ? "right" : "left"});
+        });
+      } else {
+        var v = data.fields[f.key];
+        if (v === "" || v == null) return;
+        if (/8%/.test(f.key) && v === 0 && (data.rates || []).indexOf(8) < 0) return;   // 軽減税率の品目がない時は 8% の欄に 0 を印字しない
+        out.push({key: f.key, text: yenText(v), x: f.x + p.dx, y: f.y + p.dy, size: size, align: /^(合計|10%対象|消費税10%|8%対象|消費税8%|請求金額)$/.test(f.key) ? "right" : "left"});
+      }
+    });
+    if (n > p.rows && p.fields.some(function (f) { return PAPER_ITEM_KEYS.indexOf(f.key) >= 0; })) warn.push("品目が " + n + " 件ありますが、用紙の品目の行は " + p.rows + " 行です。" + (n - p.rows) + " 件は印字されません(行数を増やすか、別の紙にしてください)。");
+    return {paper: PAPERS[p.paper], texts: out, warnings: warn};
+  }
+
+  var api = {VERSION: VERSION, MAX_ITEMS: MAX_ITEMS, parseLine: parseLine, parseMemo: parseMemo, parseQty: parseQty, parseYen: parseYen, qtyText: qtyText,
+    lineAmount: lineAmount, CATEGORIES: CATEGORIES, breakdown: breakdown, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
+    COLUMNS: COLUMNS, COLUMNS_REQUIRED: COLUMNS_REQUIRED, defaultSettings: defaultSettings, normalizeSettings: normalizeSettings, migrateCompany: migrateCompany, exportSettings: exportSettings, importSettings: importSettings,
+    KIND_TITLE: KIND_TITLE, docData: docData, dateJa: dateJa, PAPERS: PAPERS, PAPER_ITEM_KEYS: PAPER_ITEM_KEYS, PAPER_FIELD_KEYS: FIELD_KEYS_ALL(), defaultPaper: defaultPaper, normalizePaper: normalizePaper, serializePaper: serializePaper, paperTexts: paperTexts};
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Genba = api;
+})(this);
+
+</script>
+<script>
+/* 現場の書類 0.6.0: 自社の Excel のひな形(.xlsx)に {{現場名}} などの差し込みを入れて、新しい .xlsx を作る。
+   ブラウザの標準の部品だけ(ZIP は自前で読み書き・展開は DecompressionStream・圧縮は CompressionStream)。
+   通信しない。罫線・結合・フォント・列の幅などの書式は元の XML をそのまま残し、値の入る所だけを書き換える。
+   Node 18 以降でも動く(試験用)。MIT・nexus-tools */
+(function (root) {
+  "use strict";
+  var MAX_ZIP = 20 * 1024 * 1024;        // ひな形のファイル 20MB まで
+  var MAX_PART = 60 * 1024 * 1024;       // 展開後の1つの部品 60MB まで
+  var ITEM_KEYS = ["No", "品名", "数量", "単位", "単価", "金額", "税率", "区分"];
+  var PH_RE = /[{｛]{2}\s*([^{}｛｝\r\n]{1,40}?)\s*[}｝]{2}/g;
+  var MSG_BAD = "Excel の .xlsx のひな形として読めませんでした(古い .xls・パスワード付き・壊れたファイルは使えません)。Excel で「名前を付けて保存」→「Excel ブック(.xlsx)」で保存し直してください。";
+
+  function jerr(m) { var e = new Error(m); e.ja = true; return e; }
+  function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  function nfkc(s) { return String(s == null ? "" : s).normalize("NFKC"); }
+  function defaultNorm(s) { return nfkc(s).replace(/\s+/g, ""); }
+
+  // ---- CRC32(ZIP の検査値) ----
+  var CRC_T = (function () {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(b) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  // ---- 展開・圧縮(ブラウザの標準の stream) ----
+  function pipe(stream, data, limit) {
+    var w = stream.writable.getWriter(), r = stream.readable.getReader(), chunks = [], total = 0, quiet = function () {};
+    w.write(data).catch(quiet); w.close().catch(quiet);
+    function pump() {
+      return r.read().then(function (x) {
+        if (x.done) {
+          var out = new Uint8Array(total), o = 0;
+          chunks.forEach(function (c) { out.set(c, o); o += c.length; });
+          return out;
+        }
+        total += x.value.length;
+        if (limit && total > limit) { r.cancel().catch(quiet); throw jerr("ひな形が大きすぎます(展開後 60MB まで)。"); }
+        chunks.push(x.value);
+        return pump();
+      });
+    }
+    return pump();
+  }
+  function inflate(data) {
+    if (typeof DecompressionStream === "undefined") return Promise.reject(jerr("このブラウザは .xlsx を開く機能(DecompressionStream)がありません。新しい Chrome・Safari・Edge で開いてください。"));
+    return pipe(new DecompressionStream("deflate-raw"), data, MAX_PART).catch(function (e) { throw e && e.ja ? e : jerr(MSG_BAD); });
+  }
+  function deflate(data) {
+    if (typeof CompressionStream === "undefined") return Promise.resolve(null);
+    return pipe(new CompressionStream("deflate-raw"), data, 0).catch(function () { return null; });
+  }
+
+  // ---- ZIP を読む(中央ディレクトリから) ----
+  function unzip(bytes) {
+    var b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (b.length > MAX_ZIP) return Promise.reject(jerr("ひな形のファイルが大きすぎます(20MB まで)。"));
+    if (b.length < 22 || u32(b, 0) !== 0x04034b50) return Promise.reject(jerr(MSG_BAD));
+    var e = -1, min = Math.max(0, b.length - 65557);
+    for (var i = b.length - 22; i >= min; i--) if (u32(b, i) === 0x06054b50) { e = i; break; }
+    if (e < 0) return Promise.reject(jerr(MSG_BAD));
+    var n = u16(b, e + 10), p = u32(b, e + 16), list = [];
+    if (n === 0xFFFF || p === 0xFFFFFFFF) return Promise.reject(jerr("ひな形が大きすぎます(ZIP64 は使えません)。"));
+    var dec = new TextDecoder("utf-8");
+    for (i = 0; i < n; i++) {
+      if (p + 46 > b.length || u32(b, p) !== 0x02014b50) return Promise.reject(jerr(MSG_BAD));
+      var nl = u16(b, p + 28), xl = u16(b, p + 30), cl = u16(b, p + 32);
+      list.push({name: dec.decode(b.subarray(p + 46, p + 46 + nl)), flags: u16(b, p + 8), method: u16(b, p + 10), crc: u32(b, p + 16), csize: u32(b, p + 20), usize: u32(b, p + 24), offset: u32(b, p + 42)});
+      p += 46 + nl + xl + cl;
+    }
+    return list.reduce(function (pr, ent) {
+      return pr.then(function (acc) {
+        if (ent.flags & 1) throw jerr("パスワード付きのひな形は使えません。パスワードを外して保存し直してください。");
+        var o = ent.offset;
+        if (o + 30 > b.length || u32(b, o) !== 0x04034b50) throw jerr(MSG_BAD);
+        var start = o + 30 + u16(b, o + 26) + u16(b, o + 28);
+        if (start + ent.csize > b.length || ent.usize > MAX_PART) throw jerr(MSG_BAD);
+        var raw = b.subarray(start, start + ent.csize);
+        var got = ent.method === 0 ? Promise.resolve(raw.slice()) : ent.method === 8 ? inflate(raw) : Promise.reject(jerr(MSG_BAD));
+        return got.then(function (data) {
+          if (crc32(data) !== ent.crc) throw jerr("ひな形のファイルが壊れています(検査値が合いません)。");
+          acc.push({name: ent.name, data: data});
+          return acc;
+        });
+      });
+    }, Promise.resolve([]));
+  }
+
+  // ---- ZIP を書く(圧縮できる時は deflate・できない時は無圧縮。CRC32 を付ける) ----
+  function dosTime(d) {
+    return {time: ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF,
+      date: ((Math.max(0, d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF};
+  }
+  function zip(files, opts) {
+    opts = opts || {};
+    var enc = new TextEncoder(), dt = dosTime(opts.date || new Date());
+    return files.reduce(function (pr, f) {
+      return pr.then(function (acc) {
+        var data = typeof f.data === "string" ? enc.encode(f.data) : f.data;
+        var want = opts.deflate !== false && data.length > 64;
+        return (want ? deflate(data) : Promise.resolve(null)).then(function (z) {
+          var useZ = z && z.length < data.length;
+          acc.push({name: enc.encode(f.name), data: data, body: useZ ? z : data, method: useZ ? 8 : 0, crc: crc32(data)});
+          return acc;
+        });
+      });
+    }, Promise.resolve([])).then(function (ents) {
+      var size = 22;
+      ents.forEach(function (e) { size += 30 + e.name.length + e.body.length + 46 + e.name.length; });
+      var out = new Uint8Array(size), dv = new DataView(out.buffer), o = 0, cd = [];
+      function w16(v) { dv.setUint16(o, v, true); o += 2; }
+      function w32(v) { dv.setUint32(o, v >>> 0, true); o += 4; }
+      ents.forEach(function (e) {
+        cd.push(o);
+        w32(0x04034b50); w16(20); w16(0x0800); w16(e.method); w16(dt.time); w16(dt.date);
+        w32(e.crc); w32(e.body.length); w32(e.data.length); w16(e.name.length); w16(0);
+        out.set(e.name, o); o += e.name.length; out.set(e.body, o); o += e.body.length;
+      });
+      var cdStart = o;
+      ents.forEach(function (e, i) {
+        w32(0x02014b50); w16(20); w16(20); w16(0x0800); w16(e.method); w16(dt.time); w16(dt.date);
+        w32(e.crc); w32(e.body.length); w32(e.data.length); w16(e.name.length); w16(0); w16(0); w16(0); w16(0); w32(0); w32(cd[i]);
+        out.set(e.name, o); o += e.name.length;
+      });
+      var cdSize = o - cdStart;
+      w32(0x06054b50); w16(0); w16(0); w16(ents.length); w16(ents.length); w32(cdSize); w32(cdStart); w16(0);
+      return out;
+    });
+  }
+
+  // ---- XML の小さな道具 ----
+  function escXml(s) {
+    return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
+      .replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; });
+  }
+  function unescXml(s) {
+    return String(s).replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, function (a, k) {
+      if (k[0] === "#") { var cp = k[1] === "x" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); try { return String.fromCodePoint(cp); } catch (e) { return a; } }
+      return {amp: "&", lt: "<", gt: ">", quot: '"', apos: "'"}[k];
+    });
+  }
+  function getAttr(attrs, name) {
+    var m = new RegExp("(?:^|\\s)" + name.replace(":", "\\:") + "\\s*=\\s*([\"'])([\\s\\S]*?)\\1").exec(attrs || "");
+    return m ? unescXml(m[2]) : null;
+  }
+  function setAttr(attrs, name, val) {
+    var re = new RegExp("\\s+" + name.replace(":", "\\:") + "\\s*=\\s*([\"'])[\\s\\S]*?\\1");
+    attrs = (attrs || "").replace(re, "");
+    return val == null ? attrs : attrs + " " + name + "=\"" + escXml(val) + "\"";
+  }
+  function textOfRuns(xml) {
+    var s = String(xml || "").replace(/<rPh\b[\s\S]*?<\/rPh>/g, ""), out = "", m, re = /<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g;
+    while ((m = re.exec(s))) out += m[1] || "";
+    return unescXml(out).replace(/_x([0-9A-Fa-f]{4})_/g, function (a, h) { return String.fromCharCode(parseInt(h, 16)); });
+  }
+
+  // ---- セルの番地 ----
+  function colNum(s) { var n = 0; for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64); return n; }
+  function colName(n) { var s = ""; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+  function splitRef(ref) { var m = /^\$?([A-Z]{1,3})\$?(\d+)$/.exec(ref); return m ? {col: colNum(m[1]), row: +m[2]} : null; }
+
+  // 行を足した時の番地のずらし方。L 行目の下に k 行を足す
+  //  範囲(数式・印刷範囲・書式の範囲など): L より下は k 下げ、L の行を含む範囲は終わりを k 伸ばす
+  //   (品目の行だけの SUM(F11:F11) や、品目の行の条件付き書式も、足した行まで広がる)
+  //  結合(merge): L より下は k 下げ、L をまたぐ結合だけ伸ばす(L の行の中の結合は伸ばさない)
+  function shiftRowPair(r1, r2, L, k, merge) {
+    if (r1 > L) return [r1 + k, r2 + k];
+    if (merge ? r2 > L : r2 >= L) return [r1, r2 + k];
+    return [r1, r2];
+  }
+  function shiftA1(text, L, k, merge) {
+    // 「A1」「$A$1:$B$2」「3:5」を1つ
+    var m = /^(\$?[A-Z]{1,3})(\$?)(\d+)(?::(\$?[A-Z]{1,3})(\$?)(\d+))?$/.exec(text);
+    if (m) {
+      if (m[4] == null) { var r = +m[3]; return m[1] + m[2] + (r > L ? r + k : r); }
+      var p = shiftRowPair(+m[3], +m[6], L, k, merge);
+      return m[1] + m[2] + p[0] + ":" + m[4] + m[5] + p[1];
+    }
+    m = /^(\$?)(\d+):(\$?)(\d+)$/.exec(text);
+    if (m) { var q = shiftRowPair(+m[2], +m[4], L, k, merge); return m[1] + q[0] + ":" + m[3] + q[1]; }
+    return text;
+  }
+  function shiftSqref(s, L, k, merge) { return String(s).split(/\s+/).map(function (x) { return x ? shiftA1(x, L, k, merge) : x; }).join(" "); }
+
+  // 数式の中の番地を探して書き換える(文字列 "…" の中は触らない)
+  var REF_RE = /(?<![A-Za-z0-9_.\u00C0-\uFFFF$'!\]])((?:'(?:[^']|'')+'|[A-Za-z_\u00C0-\uFFFF][A-Za-z0-9_.\u00C0-\uFFFF]*)!)?(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|\$?\d+:\$?\d+)(?![A-Za-z0-9_(\u00C0-\uFFFF!])/g;
+  function sheetOfPrefix(p) { if (!p) return null; p = p.slice(0, -1); return (p[0] === "'" ? p.slice(1, -1).replace(/''/g, "'") : p).toLowerCase(); }
+  function mapFormula(f, fn) {
+    return String(f).split(/("(?:[^"]|"")*")/).map(function (seg, i) {
+      return i % 2 ? seg : seg.replace(REF_RE, function (all, pre, ref) { return (pre || "") + fn(sheetOfPrefix(pre), ref); });
+    }).join("");
+  }
+  function shiftFormula(f, sheetName, own, L, k) {
+    var nm = String(sheetName).toLowerCase();
+    return mapFormula(f, function (sh, ref) { return (sh == null ? own : sh === nm) ? shiftA1(ref, L, k, false) : ref; });
+  }
+  // 行を写した時(Excel の行のコピーと同じ): 相対の行番号($ の付かない行)を d ずらす
+  function copyFormula(f, d) {
+    return mapFormula(f, function (sh, ref) {
+      return ref.replace(/(\$?[A-Z]{1,3})?(\$?)(\d+)/g, function (a, c, abs, r) { return (c || "") + abs + (abs ? r : Math.max(1, +r + d)); });
+    });
+  }
+
+  // ---- 部品の場所 ----
+  function resolve(base, target) {
+    if (/^\//.test(target)) return target.slice(1);
+    var parts = (base + target).split("/"), out = [];
+    parts.forEach(function (p) { if (p === "..") out.pop(); else if (p !== ".") out.push(p); });
+    return out.join("/");
+  }
+  function relsOf(xml) {
+    var out = [], m, re = /<Relationship\b([^>]*?)\/?>/g;
+    while ((m = re.exec(xml || ""))) out.push({id: getAttr(m[1], "Id"), type: getAttr(m[1], "Type") || "", target: getAttr(m[1], "Target") || "", mode: getAttr(m[1], "TargetMode")});
+    return out;
+  }
+  function relsPath(path) { var i = path.lastIndexOf("/"); return path.slice(0, i + 1) + "_rels/" + path.slice(i + 1) + ".rels"; }
+  function dirOf(path) { return path.slice(0, path.lastIndexOf("/") + 1); }
+
+  function Book(entries) {
+    var dec = new TextDecoder("utf-8"), self = this;
+    this.entries = entries;
+    this.idx = {};
+    entries.forEach(function (e, i) { self.idx[e.name.replace(/^\/+/, "").toLowerCase()] = i; });
+    this.text = function (path) {
+      var i = self.idx[String(path).toLowerCase()];
+      if (i == null) return null;
+      var e = self.entries[i];
+      if (e.text == null) e.text = dec.decode(e.data);
+      return e.text;
+    };
+    this.put = function (path, text) { var i = self.idx[String(path).toLowerCase()]; if (i == null) { self.idx[path.toLowerCase()] = self.entries.length; self.entries.push({name: path, text: text, dirty: true}); } else { self.entries[i].text = text; self.entries[i].dirty = true; } };
+    this.remove = function (path) { var i = self.idx[String(path).toLowerCase()]; if (i != null) { self.entries[i].removed = true; } };
+    var ct = this.text("[Content_Types].xml");
+    if (ct == null) throw jerr(MSG_BAD);
+    if (/macroEnabled/i.test(ct)) throw jerr("マクロ付きのブック(.xlsm)は使えません。マクロなしの .xlsx で保存し直してください。");
+    var rootRels = relsOf(this.text("_rels/.rels"));
+    var wbRel = rootRels.filter(function (r) { return /\/officeDocument$/.test(r.type); })[0];
+    this.wbPath = wbRel ? resolve("", wbRel.target) : "xl/workbook.xml";
+    this.wb = this.text(this.wbPath);
+    if (this.wb == null) throw jerr(MSG_BAD);
+    this.wbRelsPath = relsPath(this.wbPath);
+    this.wbRels = relsOf(this.text(this.wbRelsPath));
+    var base = dirOf(this.wbPath), byId = {};
+    this.wbRels.forEach(function (r) { byId[r.id] = r; });
+    var sst = this.wbRels.filter(function (r) { return /\/sharedStrings$/.test(r.type); })[0];
+    this.sst = [];
+    var sx = sst ? this.text(resolve(base, sst.target)) : null, m, re = /<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g;
+    while (sx && (m = re.exec(sx))) this.sst.push(textOfRuns(m[1] || ""));
+    this.sheets = [];
+    re = /<sheet\b([^>]*?)\/?>/g;
+    while ((m = re.exec(this.wb))) {
+      var rid = getAttr(m[1], "r:id"), rel = byId[rid];
+      if (rel && /\/worksheet$/.test(rel.type)) this.sheets.push({name: getAttr(m[1], "name") || "", path: resolve(base, rel.target)});
+    }
+    if (!this.sheets.length) throw jerr(MSG_BAD);
+  }
+
+  // ---- シートを行とセルに分ける ----
+  function parseSheet(xml) {
+    var m = /<sheetData\b[^>]*?(?:\/>|>([\s\S]*?)<\/sheetData>)/.exec(xml);
+    if (!m) return null;
+    var rows = [], rm, rowRe = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, lastR = 0;
+    while ((rm = rowRe.exec(m[1] || ""))) {
+      var r = parseInt(getAttr(rm[1], "r"), 10) || lastR + 1; lastR = r;
+      var cells = [], cm, cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, lastC = 0;
+      while ((cm = cellRe.exec(rm[2] || ""))) {
+        var ref = splitRef(getAttr(cm[1], "r") || ""), col = ref ? ref.col : lastC + 1; lastC = col;
+        cells.push({col: col, attrs: setAttr(cm[1], "r", null), inner: cm[2] == null ? null : cm[2]});
+      }
+      rows.push({r: r, attrs: setAttr(rm[1], "r", null), cells: cells});
+    }
+    rows.sort(function (a, b) { return a.r - b.r; });
+    return {head: xml.slice(0, m.index), tail: xml.slice(m.index + m[0].length), rows: rows};
+  }
+  function writeSheet(model) {
+    var rows = model.rows.slice().sort(function (a, b) { return a.r - b.r; });
+    return model.head + "<sheetData>" + rows.map(function (row) {
+      var cells = row.cells.slice().sort(function (a, b) { return a.col - b.col; }).map(function (c) {
+        return "<c r=\"" + colName(c.col) + row.r + "\"" + c.attrs + (c.inner == null ? "/>" : ">" + c.inner + "</c>");
+      }).join("");
+      return "<row r=\"" + row.r + "\"" + row.attrs + (cells ? ">" + cells + "</row>" : "/>");
+    }).join("") + "</sheetData>" + model.tail;
+  }
+  function cellText(c, sst) {
+    var inner = c.inner || "";
+    if (/<f\b/.test(inner)) return null;
+    var t = getAttr(c.attrs, "t");
+    if (t === "s") { var v = /<v>([\s\S]*?)<\/v>/.exec(inner); return v ? (sst[parseInt(v[1], 10)] != null ? sst[parseInt(v[1], 10)] : null) : null; }
+    if (t === "inlineStr") { var is = /<is\b[^>]*>([\s\S]*?)<\/is>/.exec(inner); return is ? textOfRuns(is[1]) : ""; }
+    return null;
+  }
+  function placeholdersIn(text, norm) {
+    var out = [], m; PH_RE.lastIndex = 0;
+    while ((m = PH_RE.exec(text))) out.push({raw: m[1], key: norm(m[1])});
+    return out;
+  }
+  function blankRow(row) { return row.cells.every(function (c) { return c.inner == null || !/<(v|f|is)\b/.test(c.inner); }); }
+  function rowShape(row) { return row.cells.map(function (c) { return c.col + ":" + (getAttr(c.attrs, "s") || "0"); }).join(","); }
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+  function fmtNum(v) {
+    var neg = v < 0, s = String(Math.abs(v)).split("."), i = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-" : "") + i + (s[1] ? "." + s[1] : "");
+  }
+  function setString(c, s) {
+    var a = setAttr(c.attrs, "t", null);
+    if (s === "") { c.attrs = a; c.inner = null; return; }
+    c.attrs = setAttr(a, "t", "inlineStr");
+    c.inner = "<is><t xml:space=\"preserve\">" + escXml(s) + "</t></is>";
+  }
+  function setNumber(c, v) { c.attrs = setAttr(c.attrs, "t", null); c.inner = "<v>" + String(v) + "</v>"; }
+
+  // 1つのセルの差し込みを値に替える。全体が1つの差し込みで値が数なら、数のセルにする(Excel で計算できる)
+  function fillCell(c, text, lookup, unknown) {
+    var whole = /^\s*[{｛]{2}[^{}｛｝]+[}｝]{2}\s*$/.test(text);
+    var single = null, any = false;
+    PH_RE.lastIndex = 0;
+    var s = text.replace(PH_RE, function (all, raw) {
+      var v = lookup(raw);
+      if (v === undefined) { unknown[raw] = true; return all; }
+      any = true; single = v;
+      return v == null ? "" : isNum(v) ? fmtNum(v) : String(v);
+    });
+    if (!any) return false;
+    if (whole && isNum(single)) setNumber(c, single); else setString(c, s);
+    return true;
+  }
+
+  function sheetRels(book, path) { return relsOf(book.text(relsPath(path))); }
+  function drawingPaths(book, path) {
+    var base = dirOf(path);
+    return sheetRels(book, path).filter(function (r) { return /\/drawing$/.test(r.type) && r.mode !== "External"; }).map(function (r) { return resolve(base, r.target); });
+  }
+  function unsafeReasons(book, sh, model, tplRow) {
+    var out = [], all = model.head + model.tail;
+    if (/<tablePart\b/.test(all)) out.push("テーブル(Excel の「テーブル」機能)");
+    if (/<legacyDrawing\b/.test(all)) out.push("コメント(メモ)");
+    if (sheetRels(book, sh.path).some(function (r) { return /\/pivotTable$/.test(r.type); })) out.push("ピボットテーブル");
+    if (drawingPaths(book, sh.path).some(function (p) { return /<(\w+:)?chart\b|graphicFrame/.test(book.text(p) || ""); })) out.push("グラフ");
+    if (tplRow.cells.some(function (c) { return /<f\b[^>]*t="shared"[^>]*(\/>|>\s*<\/f>)/.test(c.inner || ""); })) out.push("品目の行の共有の数式");
+    return out;
+  }
+
+  function copyCells(row, d) {
+    return row.cells.map(function (c) {
+      var inner = c.inner == null ? null : c.inner.replace(/<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/, function (all, fa, ft) {
+        var t = getAttr(fa, "t"), a = fa;
+        if (t === "shared") a = setAttr(setAttr(setAttr(a, "t", null), "ref", null), "si", null);
+        if (t === "array") { var rr = getAttr(a, "ref"); a = setAttr(a, "ref", rr ? copyFormula(rr, d) : null); }
+        return "<f" + a + ">" + escXml(copyFormula(unescXml(ft || ""), d)) + "</f>";
+      });
+      return {col: c.col, attrs: c.attrs, inner: inner, text: c.text, ph: c.ph};
+    });
+  }
+
+  // ---- 1つのシートに差し込む ----
+  function fillSheet(book, sh, data, ctx) {
+    var xml = book.text(sh.path);
+    if (xml == null) return;
+    var model = parseSheet(xml);
+    if (!model) return;
+    ctx.newMerges = [];
+    var norm = ctx.norm, itemSet = ctx.itemSet, rows = model.rows, tIdx = -1, extraItemRows = [], touched = false;
+    rows.forEach(function (row, i) {
+      row.cells.forEach(function (c) {
+        var tx = cellText(c, book.sst);
+        if (tx == null) return;
+        var ph = placeholdersIn(tx, norm);
+        if (!ph.length) return;
+        c.text = tx; c.ph = ph;
+        if (ph.some(function (p) { return itemSet[p.key]; })) row.item = true;
+      });
+      if (row.item) { if (tIdx < 0) tIdx = i; else extraItemRows.push(row.r); }
+    });
+    var fieldLookup = function (raw) { var k = norm(raw); if (itemSet[k]) return ""; return Object.prototype.hasOwnProperty.call(data.fields, k) ? data.fields[k] : undefined; };
+    var shift = null;
+    if (tIdx >= 0) {
+      ctx.itemSheets++;
+      var tpl = rows[tIdx], T = tpl.r, slots = 0, shape = rowShape(tpl);
+      for (var j = tIdx + 1; j < rows.length; j++) {
+        if (rows[j].r !== T + slots + 1 || rows[j].item || !blankRow(rows[j]) || rowShape(rows[j]) !== shape) break;
+        slots++;
+      }
+      var items = data.items || [], N = items.length, avail = 1 + slots, need = Math.max(1, N), extra = Math.max(0, need - avail), L = T + slots, write = need;
+      if (extra > 0) {
+        var why = unsafeReasons(book, sh, model, tpl);
+        if (why.length) {
+          write = avail;
+          ctx.warnings.push({level: "ng", code: "W_ITEM_ROWS_SHORT", message_ja: "シート「" + sh.name + "」は " + why.join("・") + " があるため行を増やせませんでした。品目 " + N + " 件のうち " + avail + " 件だけ入れています(残り " + (N - avail) + " 件は入っていません)。ひな形の品目の行の下に、同じ形の空の行を " + (N - avail) + " 行以上足してください。"});
+          extra = 0;
+        }
+      }
+      if (extra > 0) {
+        shift = {L: L, k: extra};
+        rows.forEach(function (row) {
+          if (row.r > L) row.r += extra;
+          row.cells.forEach(function (c) { if (c.inner && /<f\b/.test(c.inner)) c.inner = shiftCellFormula(c.inner, sh.name, L, extra); });
+        });
+      }
+      // 品目の行を写す(すき間の空の行も同じ形にする)
+      var tplMerges = [], mm, mre = /<mergeCell\b([^>]*?)\/?>/g, existing = {};
+      while ((mm = mre.exec(model.tail))) {
+        var ref = getAttr(mm[1], "ref") || "", pr = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(ref.replace(/\$/g, ""));
+        if (pr) { existing[ref] = true; if (+pr[2] === T && +pr[4] === T) tplMerges.push(pr); }
+      }
+      var newMerges = [], byRow = {}, pristine = copyCells(tpl, 0);
+      rows.forEach(function (row) { byRow[row.r] = row; });
+      for (var i = 0; i < write; i++) {
+        var rr = T + i, row;
+        if (i === 0) row = tpl;
+        else {
+          var cells = copyCells({cells: pristine}, i);
+          if (byRow[rr]) { row = byRow[rr]; row.cells = cells; }
+          else { row = {r: rr, attrs: tpl.attrs, cells: cells}; rows.push(row); byRow[rr] = row; }
+          tplMerges.forEach(function (p) { var nr = p[1] + rr + ":" + p[3] + rr; if (!existing[nr]) { existing[nr] = true; newMerges.push(nr); } });
+        }
+        var it = items[i] || {};
+        var lk = function (raw) { var k = norm(raw); if (itemSet[k]) return Object.prototype.hasOwnProperty.call(it, k) ? it[k] : ""; return fieldLookup(raw); };
+        row.cells.forEach(function (c) { if (c.ph && fillCell(c, c.text, lk, ctx.unknown)) touched = true; c.done = true; });
+        row.done = true;
+      }
+      ctx.itemRows.push({sheet: sh.name, items: N, written: Math.min(N, write), slots: slots, inserted: extra});
+      if (extraItemRows.length) ctx.warnings.push({level: "warn", code: "W_ITEM_MORE_ROWS", message_ja: "シート「" + sh.name + "」の " + extraItemRows.join("・") + " 行目にも品目の差し込みがあります。品目は最初の行(" + T + " 行目)から下へ1行ずつ入れるので、ほかの行の品目の差し込みは空にしました。"});
+      ctx.newMerges = newMerges;
+    }
+    rows.forEach(function (row) {
+      if (row.done) return;
+      row.cells.forEach(function (c) { if (c.ph && !c.done && fillCell(c, c.text, fieldLookup, ctx.unknown)) touched = true; });
+    });
+    // 数式の前の計算結果は古くなるので消す(開いた時に計算し直す)
+    rows.forEach(function (row) {
+      row.cells.forEach(function (c) {
+        if (c.inner && /<f\b/.test(c.inner) && /<v\b/.test(c.inner)) {
+          c.inner = c.inner.replace(/<v\b[^>]*?(?:\/>|>[\s\S]*?<\/v>)/g, "");
+          c.attrs = setAttr(c.attrs, "t", null);
+          ctx.formulas = true; touched = true;
+        }
+      });
+    });
+    if (shift) {
+      model.head = shiftOutside(model.head, sh.name, shift.L, shift.k);
+      model.tail = shiftOutside(model.tail, sh.name, shift.L, shift.k);
+      drawingPaths(book, sh.path).forEach(function (p) {
+        var dx = book.text(p);
+        if (dx) book.put(p, dx.replace(/<((?:\w+:)?)row>(\d+)<\/\1row>/g, function (a, pre, v) { return "<" + pre + "row>" + (+v >= shift.L ? +v + shift.k : v) + "</" + pre + "row>"; }));
+      });
+      ctx.shifts.push({sheet: sh.name, L: shift.L, k: shift.k});
+      touched = true;
+    }
+    // 写した行の結合は、ずらした後に足す(足した結合までずらさないように)
+    if (ctx.newMerges.length) { model.tail = addMerges(model.tail, ctx.newMerges); touched = true; }
+    if (touched) book.put(sh.path, writeSheet(model));
+  }
+  function shiftCellFormula(inner, name, L, k) {
+    return inner.replace(/<f\b([^>]*?)(\/>|>([\s\S]*?)<\/f>)/g, function (all, fa, end, ft) {
+      var ref = getAttr(fa, "ref");
+      if (ref) fa = setAttr(fa, "ref", shiftSqref(ref, L, k, false));
+      return end === "/>" ? "<f" + fa + "/>" : "<f" + fa + ">" + escXml(shiftFormula(unescXml(ft), name, true, L, k)) + "</f>";
+    });
+  }
+  function addMerges(tail, refs) {
+    var add = refs.map(function (r) { return "<mergeCell ref=\"" + r + "\"/>"; }).join("");
+    return tail.replace(/<mergeCells\b([^>]*?)(?:\/>|>([\s\S]*?)<\/mergeCells>)/, function (all, a, inner) {
+      var body = (inner || "") + add, n = (body.match(/<mergeCell\b/g) || []).length;
+      return "<mergeCells" + setAttr(a, "count", String(n)) + ">" + body + "</mergeCells>";
+    });
+  }
+  // sheetData の外(結合・印刷の改ページ・条件付き書式・入力規則・ハイパーリンク・使う範囲)の番地をずらす
+  function shiftOutside(xml, name, L, k) {
+    xml = xml.replace(/<mergeCell\b([^>]*?)(\/?)>/g, function (all, a, sl) { var r = getAttr(a, "ref"); return "<mergeCell" + (r ? setAttr(a, "ref", shiftSqref(r, L, k, true)) : a) + sl + ">"; });
+    xml = xml.replace(/<(?!mergeCell\b)([A-Za-z][\w:.-]*)\b([^<>]*?)(\/?)>/g, function (all, tag, a, sl) {
+      if (!/\s(ref|sqref|activeCell|topLeftCell)\s*=/.test(a)) return all;
+      ["ref", "sqref", "activeCell", "topLeftCell"].forEach(function (n) { var v = getAttr(a, n); if (v != null) a = setAttr(a, n, shiftSqref(v, L, k, false)); });
+      return "<" + tag + a + sl + ">";
+    });
+    // 改ページ(行の改ページだけ。列の改ページ colBreaks は触らない)
+    xml = xml.replace(/<rowBreaks\b[\s\S]*?<\/rowBreaks>/g, function (blk) {
+      return blk.replace(/<brk\b([^>]*?)(\/?)>/g, function (all, a, sl) { var id = parseInt(getAttr(a, "id"), 10); return "<brk" + (id > L ? setAttr(a, "id", String(id + k)) : a) + sl + ">"; });
+    });
+    return xml.replace(/<((?:\w+:)?formula[12]?)>([\s\S]*?)<\/\1>/g, function (all, tag, f) { return "<" + tag + ">" + escXml(shiftFormula(unescXml(f), name, true, L, k)) + "</" + tag + ">"; });
+  }
+
+  // ---- 入口: 差し込みの一覧 ----
+  function scan(bytes, opts) {
+    opts = opts || {};
+    var norm = opts.normalize || defaultNorm;
+    return unzip(bytes).then(function (entries) {
+      var book = new Book(entries), names = [], seen = {}, raw = [], itemRow = false;
+      book.sheets.forEach(function (sh) {
+        var model = parseSheet(book.text(sh.path) || "");
+        if (!model) return;
+        model.rows.forEach(function (row) {
+          row.cells.forEach(function (c) {
+            var tx = cellText(c, book.sst);
+            if (tx == null) return;
+            placeholdersIn(tx, norm).forEach(function (p) {
+              if (ITEM_KEYS.indexOf(p.key) >= 0 || (opts.itemKeys && opts.itemKeys.indexOf(p.key) >= 0)) itemRow = true;
+              if (!seen[p.key]) { seen[p.key] = true; names.push(p.key); raw.push(p.raw); }
+            });
+          });
+        });
+      });
+      return {names: names, raw: raw, sheets: book.sheets.map(function (s) { return s.name; }), hasItemRow: itemRow};
+    });
+  }
+  function listPlaceholders(bytes, opts) { return scan(bytes, opts).then(function (r) { return r.names; }); }
+
+  // ---- 入口: 差し込んで新しい .xlsx を作る ----
+  // data = {fields: {現場名: "…", 合計: 23000, …}, items: [{品名: "…", 数量: 12.5, …}, …]}
+  function fill(bytes, data, opts) {
+    opts = opts || {};
+    data = {fields: (data && data.fields) || {}, items: (data && data.items) || []};
+    var norm = opts.normalize || defaultNorm, itemSet = {};
+    (opts.itemKeys || ITEM_KEYS).forEach(function (k) { itemSet[norm(k)] = true; });
+    var fields = {}, items;
+    Object.keys(data.fields).forEach(function (k) { fields[norm(k)] = data.fields[k]; });
+    items = data.items.map(function (it) { var o = {}; Object.keys(it).forEach(function (k) { o[norm(k)] = it[k]; }); return o; });
+    return unzip(bytes).then(function (entries) {
+      var book = new Book(entries);
+      var ctx = {norm: norm, itemSet: itemSet, warnings: [], unknown: {}, itemRows: [], shifts: [], itemSheets: 0, formulas: false};
+      book.sheets.forEach(function (sh) { fillSheet(book, sh, {fields: fields, items: items}, ctx); });
+      // ほかのシートの数式・名前の定義(印刷範囲など)の中の、行を足したシートへの番地もずらす
+      ctx.shifts.forEach(function (s) {
+        book.sheets.forEach(function (o) {
+          if (o.name === s.sheet) return;
+          var x = book.text(o.path);
+          if (x && /<f\b/.test(x)) book.put(o.path, x.replace(/<f((?:\s[^>]*?)?)(?<!\/)>([\s\S]*?)<\/f>/g, function (a, fa, ft) { return "<f" + fa + ">" + escXml(shiftFormula(unescXml(ft), s.sheet, false, s.L, s.k)) + "</f>"; }));
+        });
+        book.wb = book.wb.replace(/<definedName\b([^>]*)>([\s\S]*?)<\/definedName>/g, function (a, da, ft) { return "<definedName" + da + ">" + escXml(shiftFormula(unescXml(ft), s.sheet, false, s.L, s.k)) + "</definedName>"; });
+      });
+      if (items.length && !ctx.itemSheets) ctx.warnings.push({level: "warn", code: "W_NO_ITEM_ROW", message_ja: "ひな形に品目の差し込み({{品名}} {{数量}} {{金額}} など)がないので、品目は入れていません。品目の表の1行目に書いてください。"});
+      var unk = Object.keys(ctx.unknown);
+      if (unk.length) ctx.warnings.push({level: "warn", code: "W_UNKNOWN_PLACEHOLDER", message_ja: "このアプリが知らない差し込みはそのまま残しました: " + unk.map(function (u) { return "{{" + u + "}}"; }).join(" ") + "(書き方は「使える差し込み」を見てください)。"});
+      // 開いた時に計算し直す・古い計算の順番(calcChain)は捨てる
+      book.wb = /<calcPr\b/.test(book.wb) ? book.wb.replace(/<calcPr\b([^>]*?)(\/?)>/, function (a, ca, sl) { return "<calcPr" + setAttr(ca, "fullCalcOnLoad", "1") + sl + ">"; })
+        : book.wb.replace(/(<(?:oleSize|customWorkbookViews|pivotCaches|smartTagPr|smartTagTypes|webPublishing|fileRecoveryPr|webPublishObjects|extLst)\b|<\/workbook>)/, "<calcPr fullCalcOnLoad=\"1\"/>$1");
+      book.put(book.wbPath, book.wb);
+      var cc = book.wbRels.filter(function (r) { return /\/calcChain$/.test(r.type); })[0];
+      if (cc) {
+        var ccPath = resolve(dirOf(book.wbPath), cc.target);
+        book.remove(ccPath);
+        book.put(book.wbRelsPath, book.text(book.wbRelsPath).replace(/<Relationship\b[^>]*\/calcChain"[^>]*\/>/g, ""));
+        book.put("[Content_Types].xml", book.text("[Content_Types].xml").replace(new RegExp("<Override\\b[^>]*PartName=\"/" + ccPath.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "\"[^>]*/>", "i"), ""));
+      }
+      var enc = new TextEncoder();
+      var files = book.entries.filter(function (e) { return !e.removed; }).map(function (e) { return {name: e.name, data: e.dirty ? enc.encode(e.text) : e.data}; });
+      return zip(files, {date: opts.date}).then(function (out) {
+        return {bytes: out, warnings: ctx.warnings, unknown: unk, itemRows: ctx.itemRows, shifts: ctx.shifts};
+      });
+    });
+  }
+
+  // ---- 試験と確かめ用: できた .xlsx の中身を読む ----
+  function readBook(bytes) {
+    return unzip(bytes).then(function (entries) {
+      var book = new Book(entries);
+      return {entries: entries.map(function (e) { return e.name; }), workbook: book.wb, sheets: book.sheets.map(function (sh) {
+        var xml = book.text(sh.path), model = parseSheet(xml), cells = {}, merges = [], m, re = /<mergeCell\b([^>]*?)\/?>/g;
+        model.rows.forEach(function (row) {
+          row.cells.forEach(function (c) {
+            var ref = colName(c.col) + row.r, inner = c.inner || "", t = getAttr(c.attrs, "t"), f = /<f(?:\s[^>]*?)?(?<!\/)>([\s\S]*?)<\/f>/.exec(inner), v = /<v>([\s\S]*?)<\/v>/.exec(inner);
+            var o = {s: getAttr(c.attrs, "s")};
+            if (f) o.f = unescXml(f[1]);
+            if (t === "s" && v) o.v = book.sst[+v[1]]; else if (t === "inlineStr") o.v = cellText(c, book.sst); else if (v) o.v = t === "str" ? unescXml(v[1]) : Number(v[1]);
+            cells[ref] = o;
+          });
+        });
+        while ((m = re.exec(model.tail))) merges.push(getAttr(m[1], "ref"));
+        var dim = /<dimension\b([^>]*?)\/?>/.exec(model.head);
+        return {name: sh.name, path: sh.path, xml: xml, cells: cells, merges: merges, rows: model.rows.map(function (r) { return r.r; }), dimension: dim ? getAttr(dim[1], "ref") : null};
+      })};
+    });
+  }
+
+  // ---- 請求書として使う時: ひな形に適格請求書の記載事項6つの差し込みがあるか ----
+  // names = scan の names。rates = 品目にある税率(例 [10, 8])。足りない物を日本語で返す(止めない。日報・見積では呼ばない)
+  // 国税庁「適格請求書等保存方式の概要」の記載事項: ①発行者の名前と登録番号 ②取引の日 ③取引の内容(軽減税率の対象ならその旨)
+  // ④税率ごとに分けた合計と税率 ⑤税率ごとの消費税額 ⑥受け取る人の名前
+  var FIELD_KEYS = ["書類名", "現場名", "日付", "天気", "お客様", "自分の名前", "登録番号", "住所", "電話", "振込先", "備考", "合計", "10%対象", "消費税10%", "8%対象", "消費税8%", "請求金額", "軽減の注記", "作業した人", "作業の記録", "有効期限"];
+  function invoiceMissing(names, rates, opts) {
+    var norm = (opts && opts.normalize) || defaultNorm, has = {};
+    (names || []).forEach(function (n) { has[norm(n)] = true; });
+    rates = (rates && rates.length) ? rates : [10];
+    var need = [
+      {no: 1, label: "発行する人の名前と登録番号", keys: ["自分の名前", "登録番号"]},
+      {no: 2, label: "取引の日", keys: ["日付"]},
+      {no: 3, label: "取引の内容", keys: ["品名"]},
+      {no: 4, label: "税率ごとに分けた合計と税率", keys: rates.map(function (r) { return r + "%対象"; })},
+      {no: 5, label: "税率ごとの消費税額", keys: rates.map(function (r) { return "消費税" + r + "%"; })},
+      {no: 6, label: "受け取る人(お客様)の名前", keys: ["お客様"]}
+    ];
+    if (rates.indexOf(8) >= 0) need[2].alt = ["税率", "軽減の注記"];   // 軽減税率の対象である旨
+    var out = [];
+    need.forEach(function (n) {
+      var miss = n.keys.filter(function (k) { return !has[norm(k)]; });
+      if (n.alt && !n.alt.some(function (k) { return has[norm(k)]; })) miss.push(n.alt.join("|"));   // どれか1つあればよい
+      if (miss.length) out.push({no: n.no, label: n.label, missing: miss});
+    });
+    return out;
+  }
+  function invoiceMissingText(list) {
+    if (!list.length) return "";
+    return "このひな形には、適格請求書の記載事項のうち次の差し込みがありません: " + list.map(function (m) {
+      return "(" + m.no + ")" + m.label + " → " + m.missing.map(function (k) { return k.split("|").map(function (x) { return "{{" + x + "}}"; }).join(" または "); }).join(" ");
+    }).join(" / ") + "。このままでは請求書として記載が足りません(ひな形に書き足すか、書類を手で補ってください)。日報・見積として使う時は気にしなくてかまいません。";
+  }
+
+  // ---- 見本のひな形(ひな形の見本.xlsx)をこの場で作る ----
+  var NS = "http://schemas.openxmlformats.org/";
+  function sampleFiles() {
+    var strings = [], sIdx = {};
+    function si(s) { if (sIdx[s] == null) { sIdx[s] = strings.length; strings.push(s); } return sIdx[s]; }
+    var cells = {};   // "A1": [text, style]
+    function put(ref, text, style) { cells[ref] = [text, style]; }
+    put("A1", "{{書類名}}", 1);
+    put("A3", "{{お客様}}", 2); put("A4", "現場: {{現場名}}", 0); put("A5", "天気: {{天気}}", 0);
+    put("E3", "{{日付}}", 3); put("E4", "{{自分の名前}}", 4); put("E5", "登録番号 {{登録番号}}", 3); put("E6", "{{住所}}", 3); put("E7", "{{電話}}", 3);
+    put("A8", "ご請求金額(税込)", 4); put("C8", "{{請求金額}}", 10);
+    ["No", "品名", "数量", "単位", "単価", "金額", "税率"].forEach(function (h, i) { put(colName(i + 1) + "10", h, 5); });
+    put("A11", "{{No}}", 8); put("B11", "{{品名}}", 6); put("C11", "{{数量}}", 8); put("D11", "{{単位}}", 6); put("E11", "{{単価}}", 7); put("F11", "{{金額}}", 7); put("G11", "{{税率}}", 6);
+    [["小計(税抜)", "{{合計}}"], ["10%対象", "{{10%対象}}"], ["消費税(10%)", "{{消費税10%}}"], ["8%対象", "{{8%対象}}"], ["消費税(8%)", "{{消費税8%}}"], ["合計(税込)", "{{請求金額}}"]].forEach(function (p, i) {
+      put("E" + (13 + i), p[0], 8); put("F" + (13 + i), p[1], 9);
+    });
+    put("A19", "{{軽減の注記}}", 0);
+    put("A20", "振込先", 4); put("B20", "{{振込先}}", 0);
+    put("A21", "備考", 4); put("B21", "{{備考}}", 0);
+    put("A23", "作業の記録: {{作業の記録}}", 0);
+    var merges = ["A1:G1", "A3:D3", "E3:G3", "E4:G4", "E5:G5", "E6:G6", "E7:G7", "A8:B8", "C8:E8", "F13:G13", "F14:G14", "F15:G15", "F16:G16", "F17:G17", "F18:G18", "A19:G19", "B20:G20", "B21:G21", "A23:G23"];
+    var styleOfEmpty = {"C8": 10, "D8": 10, "E8": 10};
+    for (var r = 13; r <= 18; r++) styleOfEmpty["G" + r] = 9;
+    var byRow = {};
+    Object.keys(cells).concat(Object.keys(styleOfEmpty)).forEach(function (ref) { var p = splitRef(ref); (byRow[p.row] = byRow[p.row] || {})[p.col] = ref; });
+    var rowsXml = Object.keys(byRow).map(Number).sort(function (a, b) { return a - b; }).map(function (r) {
+      var ht = r === 1 ? " ht=\"30\" customHeight=\"1\"" : r === 8 ? " ht=\"24\" customHeight=\"1\"" : "";
+      return "<row r=\"" + r + "\"" + ht + ">" + Object.keys(byRow[r]).map(Number).sort(function (a, b) { return a - b; }).map(function (c) {
+        var ref = byRow[r][c], cl = cells[ref];
+        if (!cl) return "<c r=\"" + ref + "\" s=\"" + styleOfEmpty[ref] + "\"/>";
+        return "<c r=\"" + ref + "\" s=\"" + cl[1] + "\" t=\"s\"><v>" + si(cl[0]) + "</v></c>";
+      }).join("") + "</row>";
+    }).join("");
+    var sheet = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"" + NS + "spreadsheetml/2006/main\" xmlns:r=\"" + NS + "officeDocument/2006/relationships\">" +
+      "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr><dimension ref=\"A1:G23\"/><sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"18\"/>" +
+      "<cols><col min=\"1\" max=\"1\" width=\"5\" customWidth=\"1\"/><col min=\"2\" max=\"2\" width=\"26\" customWidth=\"1\"/><col min=\"3\" max=\"3\" width=\"8\" customWidth=\"1\"/><col min=\"4\" max=\"4\" width=\"6\" customWidth=\"1\"/><col min=\"5\" max=\"5\" width=\"12\" customWidth=\"1\"/><col min=\"6\" max=\"6\" width=\"13\" customWidth=\"1\"/><col min=\"7\" max=\"7\" width=\"9\" customWidth=\"1\"/></cols>" +
+      "<sheetData>" + rowsXml + "</sheetData>" +
+      "<mergeCells count=\"" + merges.length + "\">" + merges.map(function (m) { return "<mergeCell ref=\"" + m + "\"/>"; }).join("") + "</mergeCells>" +
+      "<pageMargins left=\"0.6\" right=\"0.5\" top=\"0.7\" bottom=\"0.6\" header=\"0.3\" footer=\"0.3\"/><pageSetup paperSize=\"9\" orientation=\"portrait\" fitToWidth=\"1\" fitToHeight=\"0\"/></worksheet>";
+    var font = function (sz, b, u) { return "<font>" + (b ? "<b/>" : "") + (u ? "<u/>" : "") + "<sz val=\"" + sz + "\"/><name val=\"游ゴシック\"/><family val=\"3\"/><charset val=\"128\"/></font>"; };
+    var thin = "<border><left style=\"thin\"><color auto=\"1\"/></left><right style=\"thin\"><color auto=\"1\"/></right><top style=\"thin\"><color auto=\"1\"/></top><bottom style=\"thin\"><color auto=\"1\"/></bottom><diagonal/></border>";
+    var xf = function (font, fill, border, numFmt, align) { return "<xf numFmtId=\"" + numFmt + "\" fontId=\"" + font + "\" fillId=\"" + fill + "\" borderId=\"" + border + "\" xfId=\"0\"" + (numFmt ? " applyNumberFormat=\"1\"" : "") + (font ? " applyFont=\"1\"" : "") + (fill ? " applyFill=\"1\"" : "") + (border ? " applyBorder=\"1\"" : "") + (align ? " applyAlignment=\"1\"><alignment " + align + "/></xf>" : "/>"); };
+    var styles = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"" + NS + "spreadsheetml/2006/main\">" +
+      "<numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"&quot;¥&quot;#,##0\"/></numFmts>" +
+      "<fonts count=\"4\">" + font(11) + font(18, true) + font(11, true) + font(13, false, true) + "</fonts>" +
+      "<fills count=\"3\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDCE6F2\"/><bgColor indexed=\"64\"/></patternFill></fill></fills>" +
+      "<borders count=\"3\"><border><left/><right/><top/><bottom/><diagonal/></border>" + thin + "<border><left/><right/><top/><bottom style=\"medium\"><color auto=\"1\"/></bottom><diagonal/></border></borders>" +
+      "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"11\">" +
+      xf(0, 0, 0, 0) + xf(1, 0, 0, 0, "horizontal=\"center\" vertical=\"center\"") + xf(3, 0, 2, 0) + xf(0, 0, 0, 0, "horizontal=\"right\"") + xf(2, 0, 0, 0, "horizontal=\"right\"") +
+      xf(2, 2, 1, 0, "horizontal=\"center\"") + xf(0, 0, 1, 0, "vertical=\"center\" wrapText=\"1\"") + xf(0, 0, 1, 3) + xf(0, 0, 1, 0, "horizontal=\"right\"") + xf(0, 0, 1, 3) + xf(1, 0, 2, 164, "horizontal=\"center\"") +
+      "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"標準\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>";
+    var sst = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<sst xmlns=\"" + NS + "spreadsheetml/2006/main\" count=\"" + strings.length + "\" uniqueCount=\"" + strings.length + "\">" + strings.map(function (s) { return "<si><t xml:space=\"preserve\">" + escXml(s) + "</t></si>"; }).join("") + "</sst>";
+    var wb = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"" + NS + "spreadsheetml/2006/main\" xmlns:r=\"" + NS + "officeDocument/2006/relationships\"><bookViews><workbookView/></bookViews><sheets><sheet name=\"ひな形\" sheetId=\"1\" r:id=\"rId1\"/></sheets>" +
+      "<definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">'ひな形'!$A$1:$G$23</definedName></definedNames><calcPr calcId=\"191029\"/></workbook>";
+    var rel = function (id, type, target) { return "<Relationship Id=\"" + id + "\" Type=\"" + NS + "officeDocument/2006/relationships/" + type + "\" Target=\"" + target + "\"/>"; };
+    var rels = function (body) { return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"" + NS + "package/2006/relationships\">" + body + "</Relationships>"; };
+    var ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"" + NS + "package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+      "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
+      "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/></Types>";
+    return [
+      {name: "[Content_Types].xml", data: ct},
+      {name: "_rels/.rels", data: rels(rel("rId1", "officeDocument", "xl/workbook.xml"))},
+      {name: "xl/workbook.xml", data: wb},
+      {name: "xl/_rels/workbook.xml.rels", data: rels(rel("rId1", "worksheet", "worksheets/sheet1.xml") + rel("rId2", "styles", "styles.xml") + rel("rId3", "sharedStrings", "sharedStrings.xml"))},
+      {name: "xl/worksheets/sheet1.xml", data: sheet},
+      {name: "xl/styles.xml", data: styles},
+      {name: "xl/sharedStrings.xml", data: sst}
+    ];
+  }
+  function buildSample(opts) { return zip(sampleFiles(), opts); }
+
+  // 端末に覚えておくための base64(大きなファイルでも止まらないように分けて変換)
+  function toBase64(u8) { var s = "", CH = 0x8000; for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
+  function fromBase64(b64) { var s = atob(String(b64 || "")), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+  var api = {FIELD_KEYS: FIELD_KEYS, invoiceMissing: invoiceMissing, invoiceMissingText: invoiceMissingText, crc32: crc32, unzip: unzip, zip: zip, scan: scan, listPlaceholders: listPlaceholders, fill: fill, readBook: readBook, buildSample: buildSample, sampleFiles: sampleFiles,
+    shiftFormula: shiftFormula, copyFormula: copyFormula, shiftA1: shiftA1, toBase64: toBase64, fromBase64: fromBase64, ITEM_KEYS: ITEM_KEYS, MAX_ZIP: MAX_ZIP};
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.XlsxFill = api;
+})(this);
+
+</script>
+<script>
+(function () {
+  "use strict";
+  var G = window.Genba, J = window.JPInvoice, X = window.XlsxFill, KEY = "genba-shorui:draft:v1", photos = [];
+  // 0.6.0: 自社の設定・Excel のひな形・紙の用紙の配置。保存はこの端末のブラウザの中だけ(保存できない端末でも動く)
+  var SKEY = "genba-shorui:settings:v1", PKEY = "genba-shorui:paper:v1", TKEY = "genba-shorui:template:v1";
+  var settings = G.defaultSettings(), paper = G.defaultPaper(), tpl = null, lastOut = null, paperImg = "", paperSel = -1;
+  function readStore(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function writeStore(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  var $ = function (id) { return document.getElementById(id); };
+  var F = ["site", "date", "weather", "workers", "memo", "buyer", "rounding", "issuer", "regno"];
+  $("ver").textContent = G.VERSION;
+  function yen(n) { return n.toLocaleString("ja-JP") + "円"; }
+  function esc(s) { return J.esc(s); }
+  function honor(n) { n = String(n || "").trim(); return !n ? "(お客様名なし)" : (/(様|御中|殿)$/.test(n) ? n : n + " 様"); }
+  function save() { try { var d = {}; F.forEach(function (k) { d[k] = $(k).value; }); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* 保存できない端末でも動く */ } }
+  function load() { try { var d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d) { F.forEach(function (k) { if (d[k] != null) $(k).value = d[k]; }); return true; } } catch (e) { /* なし */ } return false; }
+  if (!$("date").value) $("date").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  // 0.4.0: はじめて開いた時(下書きがない時)は見本を入れておく。1回押すだけで3つの書類が見られる
+  var firstVisit = !load();
+  F.forEach(function (k) { $(k).addEventListener("input", save); });
+
+  $("photos").addEventListener("change", function () {
+    photos = []; $("thumbs").innerHTML = "";
+    Array.prototype.slice.call(this.files, 0, 20).forEach(function (f) {
+      var r = new FileReader();
+      r.onload = function () { photos.push({name: f.name, url: r.result}); var im = document.createElement("img"); im.src = r.result; im.alt = f.name; $("thumbs").appendChild(im); };
+      r.readAsDataURL(f);
+    });
+  });
+
+  function workers() {
+    return $("workers").value.split(/\r?\n/).map(function (l) { return l.normalize("NFKC").trim(); }).filter(Boolean).map(function (l) {
+      var m = /^(.+?)\s+(\d+(?:\.\d{1,2})?)\s*(?:時間|h)?$/.exec(l);
+      if (!m) throw new Error("作業した人の行「" + l + "」は「名前 時間」の形で書いてください(例: 田中 8)。");
+      return {name: m[1], hours: m[2]};
+    });
+  }
+  function regnoText() { return String($("regno").value || "").normalize("NFKC").replace(/[\s\-‐−ー―]/g, "").toUpperCase(); }
+  // 書類の頭: ロゴ・屋号・住所・電話・登録番号・印影(自社の設定から)
+  function docHead(kind) {
+    var name = String($("issuer").value || "").trim(), reg = regnoText(), lines = [];
+    lines.push("<div><b>" + esc(name || (kind === "invoice" ? "(屋号・名前なし)" : "")) + "</b></div>");
+    if (settings.address) lines.push("<div>" + esc(settings.address) + "</div>");
+    if (settings.phone) lines.push("<div>電話 " + esc(settings.phone) + "</div>");
+    if (kind === "invoice") lines.push("<div>登録番号 <span class='nw'>" + esc(reg || "(なし)") + "</span></div>");
+    else if (kind === "estimate" && reg) lines.push("<div>登録番号 <span class='nw'>" + esc(reg) + "</span></div>");
+    if (!name && kind !== "invoice" && !settings.logo && !settings.seal && lines.length === 1) return "";
+    return "<div class='dochead'>" + (settings.logo ? "<img class='logo' src='" + settings.logo + "' alt='ロゴ'>" : "<span></span>") +
+      "<div class='me" + (settings.seal ? " has-seal" : "") + "'>" + lines.join("") + (settings.seal ? "<img class='seal' src='" + settings.seal + "' alt='印影'>" : "") + "</div></div>";
+  }
+  function docFoot() { return settings.footer ? "<p class='small foot'>" + esc(settings.footer) + "</p>" : ""; }
+  // 見積書・請求書の品目の表(列の順は自社の設定で決める)
+  var COL_HEAD = {"品名": "品目", "数量": "数量", "単価": "単価", "金額": "金額(税抜)", "税率": "税率"};
+  function itemTable(items) {
+    var cols = settings.columns;
+    return "<table><tr>" + cols.map(function (k) { return "<th>" + COL_HEAD[k] + "</th>"; }).join("") + "</tr>" + items.map(function (it) {
+      return "<tr>" + cols.map(function (k) {
+        if (k === "品名") return "<td>" + esc(it.description) + (it.reduced ? " ※" : "") + "</td>";
+        if (k === "数量") return "<td class='n'>" + esc(G.qtyText(it.qty100)) + esc(it.unit) + "</td>";
+        if (k === "単価") return "<td class='n'>" + yen(it.unit_price) + "</td>";
+        if (k === "金額") return "<td class='n'>" + yen(it.amount) + "</td>";
+        return "<td class='n'>" + it.rate + "%</td>";
+      }).join("") + "</tr>";
+    }).join("") + "</table>";
+  }
+  function itemRows(items, money) {
+    return items.map(function (it) {
+      return "<tr><td>" + esc(it.description) + (it.reduced ? " ※" : "") + "</td><td class='n'>" + esc(G.qtyText(it.qty100)) + esc(it.unit) + "</td>" +
+        (money ? "<td class='n'>" + yen(it.unit_price) + "</td><td class='n'>" + yen(it.amount) + "</td><td class='n'>" + it.rate + "%</td>" : "") + "</tr>";
+    }).join("");
+  }
+  function totalsRows(totals) {
+    return totals.map(function (t) { return "<tr><td>" + t.rate + "%対象</td><td class='n'>" + yen(t.amount) + "</td><td>消費税 " + t.rate + "%</td><td class='n'>" + yen(t.tax) + "</td></tr>"; }).join("");
+  }
+  function render(out) {
+    var r = out.report, e = out.estimate, iv = out.invoice, inv = iv.invoice, c = iv.check, h = [], ac = " style='--accent-doc:" + settings.accent + "'";
+    h.push("<div class='doc' id='d-report'" + ac + "><h2>作業日報</h2>" + docHead("report") + "<p>" + esc(r.date) + " / 現場: " + esc(r.site) + (r.weather ? " / 天気: " + esc(r.weather) : "") + "</p>");
+    if (r.workers.length) h.push("<table><tr><th>作業した人</th><th>時間</th></tr>" + r.workers.map(function (w) { return "<tr><td>" + esc(w.name) + "</td><td class='n'>" + esc(G.qtyText(w.hours100)) + "時間</td></tr>"; }).join("") + "</table>");
+    h.push("<p><b>作業の記録</b></p><ul>" + (r.notes.length ? r.notes.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") : "<li>(なし)</li>") + "</ul>");
+    if (r.items.length) h.push("<p><b>今日の作業の量</b></p><table><tr><th>品目</th><th>数量</th></tr>" + itemRows(r.items, false) + "</table>");
+    if (photos.length) h.push("<div class='photos'>" + photos.map(function (p) { return "<img src='" + p.url + "' alt='" + esc(p.name) + "'>"; }).join("") + "</div>");
+    h.push(docFoot());
+    h.push("<p class='noprint'><button class='sub' data-print='report'>日報を印刷・PDF</button> <button class='sub' data-png='report'>日報を画像で保存</button></p></div>");
+
+    h.push("<div class='doc' id='d-estimate'" + ac + "><h2>御見積書</h2>" + docHead("estimate") + "<p>" + esc(honor(e.buyer)) + " / " + esc(e.date) + " / 現場: " + esc(e.site) + " / 有効期限: 発行から" + e.valid_days + "日</p>");
+    h.push(itemTable(e.items) + "<table>" + totalsRows(e.totals) + "</table>");
+    if (e.breakdown.length > 1 || (e.breakdown[0] && e.breakdown[0].category !== "その他")) h.push("<p><b>内訳(税抜)</b></p><table>" + e.breakdown.map(function (b) { return "<tr><td>" + esc(b.category) + "</td><td class='n'>" + yen(b.amount) + "</td></tr>"; }).join("") + "</table>");
+    h.push("<p><b>御見積金額(税込) " + yen(iv.grand_total) + "</b></p><p class='small'>※は軽減税率(8%)の対象。消費税は税率ごとの合計に1回だけ端数処理しています。</p>");
+    if (e.notices.length) h.push("<div class='box noprint warn'><b>見積の内訳のお知らせ(止めません)</b><ul>" + e.notices.map(function (m) { return "<li><code>" + esc(m.code) + "</code> " + esc(m.message_ja) + "</li>"; }).join("") + "</ul></div>");
+    h.push(docFoot());
+    h.push("<p class='noprint'><button class='sub' data-print='estimate'>見積を印刷・PDF</button> <button class='sub' data-png='estimate'>見積を画像で保存</button></p></div>");
+
+    h.push("<div class='doc' id='d-invoice'" + ac + "><h2>請求書</h2>" + docHead("invoice") + "<p>" + esc(honor(inv.buyer.name)) + " / 取引日 " + esc(inv.date) + "</p>");
+    h.push(itemTable(e.items) + "<table>" + totalsRows(inv.totals) + "</table>");
+    h.push("<p><b>ご請求金額(税込) " + yen(iv.grand_total) + "</b></p><p class='small'>※は軽減税率対象</p>");
+    if (settings.bank) h.push("<p>お振込先: " + esc(settings.bank) + "</p>");
+    h.push(docFoot());
+    var cls = c.ok ? (c.warnings.length ? "warn" : "ok") : "ng";
+    h.push("<div class='box noprint " + cls + "'><b>適格請求書の検査: " + (c.ok ? "記載事項はそろっています" : "直すところがあります") + "</b><ul>" +
+      c.errors.concat(c.warnings).map(function (m) { return "<li><code>" + esc(m.code) + "</code> " + esc(m.message_ja) + "</li>"; }).join("") + "</ul></div>");
+    h.push("<p class='noprint'><button class='sub' data-print='invoice'>請求書を印刷・PDF</button> <button class='sub' data-png='invoice'>請求書を画像で保存</button></p></div>");
+    $("docs").innerHTML = h.join("\n");
+  }
+  function make() {
+    $("msg").innerHTML = "";
+    try {
+      var out = G.fromMemo({site: $("site").value, date: $("date").value, weather: $("weather").value, memo: $("memo").value, workers: workers(), photos: photos.map(function (p) { return p.name; })},
+        {name: $("issuer").value, registration_number: $("regno").value}, {buyer: $("buyer").value, rounding: $("rounding").value});
+      lastOut = out;
+      render(out);
+      return true;
+    } catch (e) {
+      lastOut = null;
+      $("docs").innerHTML = "";
+      $("msg").innerHTML = "<div class='box ng'>" + esc(e.message) + "</div>";
+      return false;
+    }
+  }
+  $("make").addEventListener("click", make);
+  // 0.5.0: 話した文(1続き)を「1行に1つ」に分ける。読めた品目の数を知らせる
+  $("speech-split").addEventListener("click", function () {
+    var m = $("msg");
+    try {
+      var before = $("memo").value;
+      if (!before.trim()) { m.innerHTML = "<div class='box warn'>メモの欄が空です。キーボードのマイクで話してから押してください。</div>"; return; }
+      var after = G.fromSpeech(before);
+      $("memo").value = after; save();
+      var p = G.parseMemo(after);
+      m.innerHTML = "<div class='box'>" + after.split("\n").length + "行に分けました(品目として読めた行 " + p.items.length + "・作業の記録 " + p.notes.length + ")。内容を確かめてから「3つの書類を作る」を押してください。</div>";
+    } catch (e) { m.innerHTML = "<div class='box warn'>" + esc(e.ja ? e.message : "分けられませんでした。") + "</div>"; }
+  });
+
+  // 書類を画像(PNG)にする。画面の書類の文字と表を、この端末の中の canvas に描き直すだけ(外に送らない)
+  function docToCanvas(el) {
+    var W = 1080, PAD = 48, FONT = "'Hiragino Sans','Meiryo',system-ui,sans-serif", cv = document.createElement("canvas"), cx = cv.getContext("2d"), ops = [], y = PAD;
+    function setF(sz, b) { cx.font = (b ? "bold " : "") + sz + "px " + FONT; }
+    function wrap(text, maxW, sz, b) {
+      setF(sz, b); var lines = [], cur = "";
+      Array.from(String(text).replace(/\s+/g, " ").trim()).forEach(function (ch) {
+        if (cur && cx.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch; } else cur += ch;
+      });
+      if (cur || !lines.length) lines.push(cur);
+      return lines;
+    }
+    function text(s, sz, b) { wrap(s, W - 2 * PAD, sz, b).forEach(function (l) { ops.push({k: "t", s: l, x: PAD, y: y, sz: sz, b: b, al: "left"}); y += Math.round(sz * 1.6); }); }
+    Array.prototype.forEach.call(el.children, function (c) {
+      if (c.classList.contains("noprint")) return;
+      if (c.classList.contains("dochead")) {
+        var top = y, lh = 0, ty = y, logo = c.querySelector("img.logo"), seal = c.querySelector("img.seal");
+        if (logo && logo.naturalWidth) { var ls = Math.min(300 / logo.naturalWidth, 96 / logo.naturalHeight); ops.push({k: "i", im: logo, x: PAD, y: top, w: logo.naturalWidth * ls, h: logo.naturalHeight * ls}); lh = logo.naturalHeight * ls; }
+        var hasSeal = !!(seal && seal.naturalWidth), tx = W - PAD - (hasSeal ? 100 : 0);   // 印影は文字の右に置き、文字を隠さない
+        Array.prototype.forEach.call(c.querySelectorAll(".me>div"), function (d) {
+          wrap(d.textContent, W / 2, 20, !!d.querySelector("b")).forEach(function (l) { ops.push({k: "t", s: l, x: tx, y: ty, sz: 20, b: !!d.querySelector("b"), al: "right"}); ty += 30; });
+        });
+        if (hasSeal) { var ss = 90 / Math.max(seal.naturalWidth, seal.naturalHeight); ops.push({k: "i", im: seal, x: W - PAD - 90, y: top - 4, w: seal.naturalWidth * ss, h: seal.naturalHeight * ss}); }
+        y = Math.max(top + lh, ty) + 12;
+        return;
+      }
+      if (c.tagName === "H2") { text(c.textContent, 34, true); ops.push({k: "l", y: y - 8}); y += 10; }
+      else if (c.tagName === "P") { text(c.textContent, c.classList.contains("small") ? 18 : 22, !!c.querySelector("b")); y += 4; }
+      else if (c.tagName === "UL") { Array.prototype.forEach.call(c.children, function (li) { text("・" + li.textContent, 22, false); }); y += 4; }
+      else if (c.tagName === "TABLE") {
+        Array.prototype.forEach.call(c.rows, function (row) {
+          var n = row.cells.length, cw = (W - 2 * PAD) / n, cells = [], h = 0;
+          Array.prototype.forEach.call(row.cells, function (td, i) {
+            var lines = wrap(td.textContent, cw - 16, 20, td.tagName === "TH");
+            cells.push({lines: lines, x: PAD + i * cw, w: cw, b: td.tagName === "TH", al: td.classList.contains("n") ? "right" : "left"});
+            h = Math.max(h, lines.length);
+          });
+          var rh = h * 30 + 12;
+          cells.forEach(function (cl) {
+            ops.push({k: "r", x: cl.x, y: y, w: cl.w, h: rh, fill: cl.b});
+            cl.lines.forEach(function (l, j) { ops.push({k: "t", s: l, x: cl.al === "right" ? cl.x + cl.w - 8 : cl.x + 8, y: y + 6 + j * 30, sz: 20, b: cl.b, al: cl.al}); });
+          });
+          y += rh;
+        });
+        y += 12;
+      } else if (c.classList.contains("photos")) {
+        var x = PAD;
+        Array.prototype.forEach.call(c.querySelectorAll("img"), function (im) {
+          if (!im.naturalWidth) return;
+          var s = Math.min(240 / im.naturalWidth, 180 / im.naturalHeight);
+          if (x + 240 > W - PAD) { x = PAD; y += 192; }
+          ops.push({k: "i", im: im, x: x, y: y, w: im.naturalWidth * s, h: im.naturalHeight * s}); x += 252;
+        });
+        y += 196;
+      }
+    });
+    cv.width = W; cv.height = y + PAD;
+    cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, cv.height); cx.textBaseline = "top"; cx.lineWidth = 1;
+    ops.forEach(function (o) {
+      if (o.k === "t") { setF(o.sz, o.b); cx.fillStyle = "#1d2430"; cx.textAlign = o.al; cx.fillText(o.s, o.x, o.y); }
+      else if (o.k === "l") { cx.strokeStyle = settings.accent || "#1f5fa8"; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(PAD, o.y); cx.lineTo(W - PAD, o.y); cx.stroke(); cx.lineWidth = 1; }
+      else if (o.k === "r") { if (o.fill) { cx.fillStyle = "#f1f5fa"; cx.fillRect(o.x, o.y, o.w, o.h); } cx.strokeStyle = "#c9d1dc"; cx.strokeRect(o.x + 0.5, o.y + 0.5, o.w, o.h); }
+      else if (o.k === "i") { cx.drawImage(o.im, o.x, o.y, o.w, o.h); }
+    });
+    return cv;
+  }
+  var PNG_NAME = {report: "日報", estimate: "見積書", invoice: "請求書"};
+  function savePng(k) {
+    var el = $("d-" + k); if (!el) return;
+    var cv = docToCanvas(el), name = PNG_NAME[k] + "_" + ($("date").value || "") + ".png";
+    cv.toBlob(function (blob) {
+      if (!blob) { $("msg").innerHTML = "<div class='box ng'>この端末では画像にできませんでした。印刷・PDF をお使いください。</div>"; return; }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }, "image/png");
+  }
+  $("docs").addEventListener("click", function (ev) {
+    var g = ev.target.getAttribute && function (n) { return ev.target.getAttribute(n); };
+    if (!g) return;
+    if (g("data-png")) { savePng(g("data-png")); return; }
+    var k = g("data-print");
+    if (!k) return;
+    document.body.className = "p-" + k; window.print(); document.body.className = "";
+  });
+  function fillSample() {
+    $("site").value = "見本 山田様邸 2階"; $("weather").value = "雨のち晴れ"; $("workers").value = "田中 8\n佐藤 7.5";
+    $("memo").value = "クロス張替え 12.5㎡ @1200\n既存クロス撤去 12.5㎡ @300\n養生 1式 8000円\n雨で午前は資材の搬入だけ\n差し入れのお茶 2本 @150 ※";
+    $("buyer").value = "見本 山田 太郎 様"; $("issuer").value = "見本 田中内装"; $("regno").value = "T9000000000000"; save();
+  }
+  $("sample").addEventListener("click", fillSample);
+  if (firstVisit) fillSample();
+  else $("try-note").textContent = "ボタンを1回押すと、見本の日報・見積書・請求書ができます(いまの入力は見本に置き換わります)。";
+  $("try-make").addEventListener("click", function () {
+    if (!firstVisit && !/^見本/.test($("site").value) && $("memo").value.trim() && !window.confirm("いまの入力を見本に置き換えます。よろしいですか?")) return;
+    fillSample();
+    if (make()) $("docs").scrollIntoView({behavior: "smooth", block: "start"});
+  });
+  $("clear").addEventListener("click", function () {
+    F.forEach(function (k) { if (k !== "rounding" && k !== "date") $(k).value = ""; });
+    $("issuer").value = settings.name; $("regno").value = settings.regno;   // 自社の設定の屋号・登録番号は残す
+    $("docs").innerHTML = ""; lastOut = null; save();
+  });
+  // ======== 0.6.0 自社の設定 ========
+  function box(cls, html) { return "<div class='box " + cls + "'>" + html + "</div>"; }
+  function download(blob, name) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  var SF = {address: "set-address", phone: "set-phone", bank: "set-bank", footer: "set-footer", accent: "set-accent"};
+  function showSettings() {
+    Object.keys(SF).forEach(function (k) { $(SF[k]).value = settings[k]; });
+    [["logo", "set-logo-view"], ["seal", "set-seal-view"]].forEach(function (p) { var v = $(p[1]); v.hidden = !settings[p[0]]; if (settings[p[0]]) v.src = settings[p[0]]; else v.removeAttribute && v.removeAttribute("src"); });
+    showCols();
+  }
+  function saveSettings(quiet) {
+    Object.keys(SF).forEach(function (k) { settings[k] = $(SF[k]).value; });
+    settings.name = String($("issuer").value || "").trim(); settings.regno = regnoText();
+    settings = G.normalizeSettings(settings);
+    var ok = writeStore(SKEY, JSON.stringify(settings));
+    if (!ok && !quiet) $("set-msg").innerHTML = box("warn", "この端末では設定を保存できませんでした(画像が大きすぎるか、保存が止められています)。いま開いている間は使えます。「設定を書き出す」でファイルに残せます。");
+    else if (!quiet) $("set-msg").innerHTML = "";
+    if (lastOut) render(lastOut);
+    return ok;
+  }
+  function loadSettings() {
+    try { var raw = JSON.parse(readStore(SKEY) || "null"); if (raw) settings = G.normalizeSettings(raw); } catch (e) { /* 読めない時は初めの値 */ }
+    if (!readStore(SKEY)) {   // 軽い版(0.6.0 初版)で保存した会社の書式を引き継ぐ
+      try { var oldCo = JSON.parse(readStore("genba-shorui:company:v1") || "null"); if (oldCo) { settings = G.migrateCompany(oldCo); writeStore(SKEY, JSON.stringify(settings)); } } catch (e) { /* 引き継げなくても動く */ }
+    }
+    var iss = String($("issuer").value || "").trim();
+    if (!settings.name && iss && !/^見本/.test(iss)) { settings.name = iss; settings.regno = regnoText(); }   // 0.5.0 の下書きから引き継ぐ
+    if (!firstVisit && !iss && settings.name) { $("issuer").value = settings.name; $("regno").value = settings.regno; }
+    showSettings();
+  }
+  function showCols() {
+    var list = settings.columns.concat(G.COLUMNS.filter(function (c) { return settings.columns.indexOf(c) < 0; }));
+    $("set-cols").innerHTML = list.map(function (c, i) {
+      var on = settings.columns.indexOf(c) >= 0, req = G.COLUMNS_REQUIRED.indexOf(c) >= 0;
+      return "<li><input type='checkbox' data-col='" + c + "'" + (on ? " checked" : "") + (req ? " disabled" : "") + " aria-label='" + c + "を出す'><span>" + c + (req ? "" : "(外せます)") + "</span>" +
+        "<button class='sub' type='button' data-up='" + i + "' aria-label='" + c + "を上へ'" + (i ? "" : " disabled") + ">↑</button><button class='sub' type='button' data-down='" + i + "' aria-label='" + c + "を下へ'" + (i < list.length - 1 ? "" : " disabled") + ">↓</button></li>";
+    }).join("");
+  }
+  function colsFromList(order) {
+    var on = {};
+    Array.prototype.forEach.call(document.querySelectorAll("#set-cols input[data-col]"), function (b) { on[b.getAttribute("data-col")] = b.checked || b.disabled; });
+    settings.columns = order.filter(function (c) { return on[c]; });
+    saveSettings(); showCols();
+  }
+  $("set-cols").addEventListener("click", function (ev) {
+    var t = ev.target, order = Array.prototype.map.call(document.querySelectorAll("#set-cols input[data-col]"), function (b) { return b.getAttribute("data-col"); });
+    var up = t.getAttribute && t.getAttribute("data-up"), dn = t.getAttribute && t.getAttribute("data-down");
+    if (up != null || dn != null) {
+      var i = +(up != null ? up : dn), j = up != null ? i - 1 : i + 1;
+      if (j < 0 || j >= order.length) return;
+      var x = order[i]; order[i] = order[j]; order[j] = x;
+      colsFromList(order);
+    } else if (t.getAttribute && t.getAttribute("data-col")) colsFromList(order);
+  });
+  Object.keys(SF).forEach(function (k) { $(SF[k]).addEventListener(k === "accent" ? "input" : "change", function () { saveSettings(); }); });
+  ["issuer", "regno"].forEach(function (k) { $(k).addEventListener("change", function () { saveSettings(true); }); });
+  // 画像はこの端末の中で小さくしてから持つ(印影は透明を残すため PNG)
+  function readImage(file, maxSide, cb) {
+    if (!file || !/^image\//.test(file.type || "")) { cb(new Error("画像のファイルを選んでください。")); return; }
+    if (file.size > 20 * 1024 * 1024) { cb(new Error("画像が大きすぎます(20MB まで)。")); return; }
+    var r = new FileReader();
+    r.onerror = function () { cb(new Error("画像を読めませんでした。")); };
+    r.onload = function () {
+      var im = new Image();
+      im.onerror = function () { cb(new Error("この画像の形式は読めませんでした(PNG・JPEG をお使いください)。")); };
+      im.onload = function () {
+        var sc = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(im.naturalWidth * sc)); cv.height = Math.max(1, Math.round(im.naturalHeight * sc));
+        cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+        var url = cv.toDataURL("image/png");
+        if (url.length > 1400000) url = cv.toDataURL("image/jpeg", 0.85);
+        cb(null, url, cv.width, cv.height);
+      };
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  }
+  [["logo", "set-logo", 600], ["seal", "set-seal", 300]].forEach(function (p) {
+    $(p[1]).addEventListener("change", function () {
+      var f = this.files && this.files[0], inp = this;
+      readImage(f, p[2], function (e, url) {
+        inp.value = "";
+        if (e) { $("set-msg").innerHTML = box("ng", esc(e.message)); return; }
+        settings[p[0]] = url; saveSettings(); showSettings();
+      });
+    });
+    $(p[1] + "-clear").addEventListener("click", function () { settings[p[0]] = ""; saveSettings(); showSettings(); });
+  });
+  $("set-export").addEventListener("click", function () {
+    saveSettings(true);
+    var json = G.exportSettings(settings, paper);
+    download(new Blob([json], {type: "application/json"}), "現場の書類_設定_" + new Date().toISOString().slice(0, 10) + ".json");
+    $("set-msg").innerHTML = box("ok", "設定を書き出しました(屋号・登録番号・住所・電話・振込先・ロゴ・印影・色・列の順・紙の用紙の配置)。用紙の写真とひな形の Excel は入りません。このファイルには振込先などが入るので、渡す相手に気をつけてください。");
+  });
+  $("set-import").addEventListener("change", function () {
+    var f = this.files && this.files[0], inp = this;
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      inp.value = "";
+      try {
+        var got = G.importSettings(String(r.result));
+        settings = got.settings;
+        if (settings.name) $("issuer").value = settings.name;
+        if (settings.regno) $("regno").value = settings.regno;
+        save(); showSettings(); saveSettings(true);
+        if (got.paper) { paper = got.paper; savePaper(); showPaper(); }
+        $("set-msg").innerHTML = box(got.notes.length ? "warn" : "ok", "設定を読み込みました。" + got.notes.map(esc).join(""));
+      } catch (e) { $("set-msg").innerHTML = box("ng", esc(e.ja ? e.message : "設定のファイルを読めませんでした。")); }
+    };
+    r.onerror = function () { $("set-msg").innerHTML = box("ng", "ファイルを読めませんでした。"); };
+    r.readAsText(f, "utf-8");
+  });
+
+  // ======== 0.6.0 自分の Excel のひな形 ========
+  var XMIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  function currentRates() {
+    try {
+      var items = lastOut ? lastOut.estimate.items : G.parseMemo($("memo").value).items, seen = {};
+      items.forEach(function (it) { seen[it.rate] = true; });
+      var rs = Object.keys(seen).map(Number).sort(function (a, b) { return b - a; });
+      return rs.length ? rs : [10];
+    } catch (e) { return [10]; }
+  }
+  function tplMissing() { return $("tpl-kind").value === "invoice" && tpl ? X.invoiceMissing(tpl.scan.names, currentRates()) : []; }
+  function showTemplate() {
+    if (!tpl) { $("tpl-info").innerHTML = "まだひな形を選んでいません。"; return; }
+    var known = {}, sc = tpl.scan, h = [];
+    X.FIELD_KEYS.concat(X.ITEM_KEYS).forEach(function (k) { known[k] = true; });
+    h.push("<p>選んでいるひな形: <b>" + esc(tpl.name) + "</b>(シート " + sc.sheets.length + ")</p>");
+    if (!sc.names.length) h.push(box("warn", "差し込み({{現場名}} など)が見つかりませんでした。値を入れたいセルに {{現場名}} のように書いて保存し直してください。"));
+    else h.push("<div class='chips'>見つかった差し込み: " + sc.names.map(function (n) { return "<span" + (known[n] ? "" : " class='miss'") + ">{{" + esc(n) + "}}" + (known[n] ? "" : "(このアプリは知らない名前)") + "</span>"; }).join("") + "</div>");
+    if (sc.names.length && !sc.hasItemRow) h.push("<p>品目の行({{品名}} など)はありません。品目は入りません。</p>");
+    var miss = tplMissing();
+    if (miss.length) h.push(box("warn", "<b>請求書として使う時のお知らせ</b><br>" + esc(X.invoiceMissingText(miss))));
+    else if ($("tpl-kind").value === "invoice" && sc.names.length) h.push(box("ok", "適格請求書の記載事項6つの差し込みはそろっています。"));
+    $("tpl-info").innerHTML = h.join("");
+  }
+  function setTemplate(name, bytes, remember) {
+    $("tpl-msg").innerHTML = "";
+    return X.scan(bytes).then(function (sc) {
+      tpl = {name: name, bytes: bytes, scan: sc};
+      if (remember) writeStore(TKEY, bytes.length <= 1500000 ? JSON.stringify({name: name, b64: X.toBase64(bytes)}) : null);
+      showTemplate();
+    }).catch(function (e) { tpl = null; showTemplate(); $("tpl-msg").innerHTML = box("ng", esc(e && e.ja ? e.message : "ひな形を読めませんでした。.xlsx で保存し直してください。")); });
+  }
+  $("tpl-file").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    if (f.size > X.MAX_ZIP) { $("tpl-msg").innerHTML = box("ng", "ひな形のファイルが大きすぎます(20MB まで)。"); return; }
+    var r = new FileReader();
+    r.onload = function () { setTemplate(f.name, new Uint8Array(r.result), true); };
+    r.onerror = function () { $("tpl-msg").innerHTML = box("ng", "ファイルを読めませんでした。"); };
+    r.readAsArrayBuffer(f);
+  });
+  $("tpl-kind").addEventListener("change", showTemplate);
+  $("tpl-sample-dl").addEventListener("click", function () {
+    X.buildSample().then(function (b) { download(new Blob([b], {type: XMIME}), "ひな形の見本.xlsx"); })
+      .catch(function () { $("tpl-msg").innerHTML = box("ng", "このブラウザでは見本を作れませんでした。"); });
+  });
+  $("tpl-sample-use").addEventListener("click", function () {
+    X.buildSample().then(function (b) { return setTemplate("ひな形の見本.xlsx", b, false); });
+  });
+  $("tpl-fill").addEventListener("click", function () {
+    var m = $("tpl-msg");
+    if (!tpl) { m.innerHTML = box("warn", "先にひな形のファイル(.xlsx)を選んでください。見本で試すときは「見本をひな形にして試す」を押してください。"); return; }
+    if (!make()) { m.innerHTML = box("ng", "上の入力に直すところがあります(赤い枠を見てください)。"); return; }
+    var kind = $("tpl-kind").value, data = G.docData(lastOut, settings, kind), chk = lastOut.invoice.check;
+    m.innerHTML = box("", "作っています…");
+    X.fill(tpl.bytes, data).then(function (res) {
+      var name = G.KIND_TITLE[kind] + "_" + (lastOut.report.date || "") + ".xlsx", h = [];
+      download(new Blob([res.bytes], {type: XMIME}), name);
+      h.push(box("ok", "「" + esc(name) + "」を保存しました。Excel で開くと合計などの数式は計算し直されます。" + res.itemRows.map(function (r) { return r.inserted ? "(シート「" + esc(r.sheet) + "」は品目の行を " + r.inserted + " 行足しました)" : ""; }).join("")));
+      if (kind === "invoice") {
+        var miss = X.invoiceMissing(tpl.scan.names, data.rates);
+        if (miss.length) h.push(box("warn", "<b>請求書のお知らせ</b><br>" + esc(X.invoiceMissingText(miss))));
+        if (!chk.ok) h.push(box("ng", "<b>適格請求書の検査: 直すところがあります</b><ul>" + chk.errors.map(function (x) { return "<li>" + esc(x.message_ja) + "</li>"; }).join("") + "</ul>"));
+      }
+      if (res.warnings.length) h.push(box("warn", "<ul>" + res.warnings.map(function (w) { return "<li>" + esc(w.message_ja) + "</li>"; }).join("") + "</ul>"));
+      m.innerHTML = h.join("");
+    }).catch(function (e) { m.innerHTML = box("ng", esc(e && e.ja ? e.message : "ひな形に入れられませんでした。")); });
+  });
+  function loadTemplate() {
+    try {
+      var t = JSON.parse(readStore(TKEY) || "null");
+      if (t && t.b64 && X) setTemplate(t.name || "ひな形.xlsx", X.fromBase64(t.b64), false);
+    } catch (e) { /* 覚えていない時は選び直す */ }
+  }
+
+  // ======== 0.6.0 紙の用紙に印字 ========
+  function savePaper() { paper = G.normalizePaper(paper); writeStore(PKEY, G.serializePaper(paper)); }
+  function loadPaper() { try { var raw = readStore(PKEY); if (raw) paper = G.normalizePaper(raw); } catch (e) { /* 初めの値 */ } showPaper(); }
+  var PI = {"paper-size": "paper", "paper-kind": "kind", "paper-font": "font", "paper-pitch": "pitch", "paper-rows": "rows", "paper-dx": "dx", "paper-dy": "dy"};
+  function showPaper() {
+    Object.keys(PI).forEach(function (id) { $(id).value = paper[PI[id]]; });
+    $("paper-key").innerHTML = G.PAPER_FIELD_KEYS.map(function (k) { return "<option>" + esc(k) + "</option>"; }).join("");
+    drawStage();
+  }
+  function stageMm(px, rect, sz) { return {x: px.x / rect.width * sz.w, y: px.y / rect.height * sz.h}; }
+  function drawStage() {
+    var st = $("paper-stage"), sz = G.PAPERS[paper.paper];
+    if (!st.style) return;
+    st.style.aspectRatio = sz.w + " / " + sz.h;
+    var w = st.clientWidth || 360, pxPerMm = w / sz.w, data = lastOut ? G.docData(lastOut, settings, paper.kind) : null, h = [];
+    if (paperImg) h.push("<img src='" + paperImg + "' alt=''>");
+    else h.push("<div class='empty'>ここに用紙の写真が出ます。「欄を置く」で置いた欄は指で動かせます。</div>");
+    paper.fields.forEach(function (f, i) {
+      var item = G.PAPER_ITEM_KEYS.indexOf(f.key) >= 0, right = /^(数量|単価|金額|合計|10%対象|消費税10%|8%対象|消費税8%|請求金額)$/.test(f.key);
+      var v = data ? (item ? (data.items[0] ? data.items[0][f.key] : "") : data.fields[f.key]) : "";
+      var txt = (v === "" || v == null) ? "{{" + f.key + "}}" : (typeof v === "number" ? v.toLocaleString("ja-JP") : String(v));
+      var fs = Math.max(8, (f.size || paper.font) * 0.3528 * pxPerMm);
+      h.push("<div class='pf" + (right ? " r" : "") + (i === paperSel ? " sel" : "") + "' data-i='" + i + "' style='left:" + (f.x / sz.w * 100) + "%;top:" + (f.y / sz.h * 100) + "%;font-size:" + fs.toFixed(1) + "px'>" + esc(txt.length > 24 ? txt.slice(0, 24) + "…" : txt) + (item ? "<small>↓" + paper.rows + "行・" + paper.pitch + "mmおき</small>" : "") + "</div>");
+    });
+    st.innerHTML = h.join("");
+    var f = paper.fields[paperSel];
+    $("paper-sel").textContent = f ? "選んでいる欄: " + f.key + "(左から " + f.x + "mm・上から " + f.y + "mm)" : "欄をさわると選べます。選んだ欄は矢印で 1mm ずつ動かせます。";
+  }
+  Object.keys(PI).forEach(function (id) {
+    $(id).addEventListener("change", function () { paper[PI[id]] = PI[id] === "paper" || PI[id] === "kind" ? this.value : Number(this.value); savePaper(); showPaper(); });
+  });
+  $("paper-img").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    readImage(f, 1600, function (e, url, w, h) {
+      if (e) { $("paper-msg").innerHTML = box("ng", esc(e.message)); return; }
+      paperImg = url; $("paper-img-name").textContent = f.name;
+      // 写真の縦横の比から A4・B5 の向きの違いを知らせる(用紙の大きさは自分で選ぶ)
+      var ratio = h / w, sz = G.PAPERS[paper.paper], want = sz.h / sz.w;
+      $("paper-msg").innerHTML = Math.abs(ratio - want) > 0.12 ? box("warn", "写真の縦横の比が用紙(" + esc(sz.label) + ")と少し違います。写真を用紙の四隅で切ると位置が合いやすくなります。横向きの用紙には対応していません。") : "";
+      drawStage();
+    });
+  });
+  $("paper-add").addEventListener("click", function () {
+    var key = $("paper-key").value, sz = G.PAPERS[paper.paper], n = paper.fields.length;
+    if (n >= 80) { $("paper-msg").innerHTML = box("warn", "欄は80個までです。"); return; }
+    paper.fields.push({key: key, x: Math.round(sz.w * 0.3 + (n % 5) * 6), y: Math.round(sz.h * 0.2 + (n % 10) * 8)});
+    paperSel = paper.fields.length - 1; savePaper(); drawStage();
+  });
+  $("paper-del").addEventListener("click", function () { if (paperSel < 0) return; paper.fields.splice(paperSel, 1); paperSel = -1; savePaper(); drawStage(); });
+  $("paper-reset").addEventListener("click", function () {
+    if (paper.fields.length && !window.confirm("置いた欄を全部消します。よろしいですか?")) return;
+    paper.fields = []; paperSel = -1; savePaper(); drawStage();
+  });
+  $("paper-nudge").addEventListener("click", function (ev) {
+    var d = ev.target.getAttribute && ev.target.getAttribute("data-nudge"), f = paper.fields[paperSel];
+    if (!d || !f) return;
+    var p = d.split(","), sz = G.PAPERS[paper.paper];
+    f.x = Math.min(sz.w, Math.max(0, f.x + +p[0])); f.y = Math.min(sz.h, Math.max(0, f.y + +p[1]));
+    savePaper(); drawStage();
+  });
+  // 指・マウスで欄を動かす(位置は mm で持つ)
+  var drag = null;
+  $("paper-stage").addEventListener("pointerdown", function (ev) {
+    var t = ev.target.closest ? ev.target.closest(".pf") : null;
+    if (!t) { paperSel = -1; drawStage(); return; }
+    var i = +t.getAttribute("data-i"), f = paper.fields[i], rect = this.getBoundingClientRect(), sz = G.PAPERS[paper.paper];
+    paperSel = i;
+    drag = {i: i, sx: ev.clientX, sy: ev.clientY, fx: f.x, fy: f.y, k: sz.w / rect.width, el: t, moved: false};
+    t.classList.add("sel");
+    if (t.setPointerCapture) try { t.setPointerCapture(ev.pointerId); } catch (e) { /* なし */ }
+    ev.preventDefault();
+  });
+  $("paper-stage").addEventListener("pointermove", function (ev) {
+    if (!drag) return;
+    var f = paper.fields[drag.i], sz = G.PAPERS[paper.paper];
+    f.x = Math.round(Math.min(sz.w, Math.max(0, drag.fx + (ev.clientX - drag.sx) * drag.k)) * 2) / 2;
+    f.y = Math.round(Math.min(sz.h, Math.max(0, drag.fy + (ev.clientY - drag.sy) * drag.k)) * 2) / 2;
+    drag.el.style.left = (f.x / sz.w * 100) + "%"; drag.el.style.top = (f.y / sz.h * 100) + "%"; drag.moved = true;
+    ev.preventDefault();
+  });
+  function endDrag() { if (!drag) return; drag = null; savePaper(); drawStage(); }
+  $("paper-stage").addEventListener("pointerup", endDrag);
+  $("paper-stage").addEventListener("pointercancel", endDrag);
+  function printPaper(texts, sz, marks) {
+    var pp = $("paper-print"), st = document.createElement("style");
+    st.id = "paper-page"; st.textContent = "@page{size:" + sz.w + "mm " + sz.h + "mm;margin:0}";
+    document.head.appendChild(st);
+    pp.style.width = sz.w + "mm"; pp.style.height = sz.h + "mm";
+    pp.innerHTML = (marks || "") + texts.map(function (t) {
+      return "<span" + (t.align === "right" ? " class='r'" : "") + " style='left:" + t.x + "mm;top:" + t.y + "mm;font-size:" + t.size + "pt'>" + esc(t.text) + "</span>";
+    }).join("");
+    document.body.className = "p-paper";
+    var done = false, clean = function () { if (done) return; done = true; document.body.className = ""; pp.innerHTML = ""; if (st.parentNode) st.parentNode.removeChild(st); };
+    window.addEventListener("afterprint", clean, {once: true});
+    window.print();
+    setTimeout(clean, 1500);
+  }
+  $("paper-print-btn").addEventListener("click", function () {
+    var m = $("paper-msg");
+    if (!paper.fields.length) { m.innerHTML = box("warn", "先に「欄を置く」で、印字する欄を用紙の上に置いてください。"); return; }
+    if (!make()) { m.innerHTML = box("ng", "上の入力に直すところがあります(赤い枠を見てください)。"); return; }
+    var data = G.docData(lastOut, settings, paper.kind), res = G.paperTexts(paper, data), h = [];
+    if (paper.kind === "invoice") {
+      var miss = X.invoiceMissing(paper.fields.map(function (f) { return f.key; }), data.rates);
+      if (miss.length) h.push(box("warn", "<b>請求書のお知らせ</b><br>" + esc(X.invoiceMissingText(miss).replace("このひな形", "この用紙の配置").replace("ひな形に書き足すか", "欄を足すか、用紙に印刷済みか確かめるか"))));
+      var chk = lastOut.invoice.check;
+      if (!chk.ok) h.push(box("ng", "<b>適格請求書の検査: 直すところがあります</b><ul>" + chk.errors.map(function (x) { return "<li>" + esc(x.message_ja) + "</li>"; }).join("") + "</ul>"));
+    }
+    res.warnings.forEach(function (w) { h.push(box("warn", esc(w))); });
+    m.innerHTML = h.join("");
+    drawStage();
+    printPaper(res.texts, res.paper);
+  });
+  $("paper-test").addEventListener("click", function () {
+    var sz = G.PAPERS[paper.paper], pts = [[20, 20], [sz.w - 20, 20], [20, sz.h - 20], [sz.w - 20, sz.h - 20], [sz.w / 2, sz.h / 2]], marks = "";
+    pts.forEach(function (p) {
+      var x = p[0] + paper.dx, y = p[1] + paper.dy;
+      marks += "<i style='left:" + (x - 5) + "mm;top:" + y + "mm;width:10mm;border-top-width:0.2mm'></i><i style='left:" + x + "mm;top:" + (y - 5) + "mm;height:10mm;border-left-width:0.2mm'></i>";
+    });
+    var texts = pts.map(function (p) { return {text: "左から" + p[0] + "mm・上から" + p[1] + "mm", x: p[0] + paper.dx + 2, y: p[1] + paper.dy + 2, size: 7, align: "left"}; });
+    texts[1].align = texts[3].align = "right"; texts[1].x -= 4; texts[3].x -= 4;
+    printPaper(texts, sz, marks);
+  });
+  if (window.addEventListener) window.addEventListener("resize", function () { drawStage(); });
+  $("paper-box").addEventListener("toggle", function () { drawStage(); });
+
+  loadSettings();
+  loadPaper();
+  loadTemplate();
+})();
+</script>
+<div id="paper-print" aria-hidden="true"></div>
+<script>
+// ホーム画面のアプリとして電波なしで開けるように、同じ場所の sw.js を登録する(https で置かれた時だけ。ファイルを直接開いた時は何もしない)
+if ("serviceWorker" in navigator && location.protocol === "https:") { navigator.serviceWorker.register("sw.js").catch(function () {}); }
+</script>
+</body>
+</html>
