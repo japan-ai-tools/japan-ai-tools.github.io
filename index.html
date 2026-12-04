@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>japan-ai-tools</title>
+<meta name="description" content="小さな事業者と一人親方のための、通信しない無料の道具。現場の書類・取引先インボイス見張り・JP Invoice Check。">
+<style>
+:root{--fg:#1d2430;--muted:#5b6575;--line:#d9dee6;--bg:#ffffff;--accent:#1f5fa8}
+@media (prefers-color-scheme:dark){:root{--fg:#e6e9ef;--muted:#a3acba;--line:#323a47;--bg:#12161c;--accent:#7fb0ec}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif}
+main{max-width:680px;margin:0 auto;padding:32px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p.lead{color:var(--muted);margin:0 0 28px}
+a{color:var(--accent)}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:0 0 14px}
+.card h2{font-size:1.1rem;margin:0 0 4px}
+.card p{margin:0 0 8px}
+footer{color:var(--muted);font-size:.85rem;margin-top:32px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>japan-ai-tools</h1>
+<p class="lead">小さな事業者と一人親方のための、無料の道具です。どれも入れた内容を外に送りません。<br>Free, offline-first tools for small businesses in Japan.</p>
+
+<div class="card">
+<h2>現場の書類</h2>
+<p>現場のメモ1つから、作業日報・見積書・請求書(適格請求書)を打ち直さずに作ります。スマホで開けて、電波がなくても使えます。</p>
+<p><a href="./genba-shorui/">ページを開く</a> ・ <a href="https://github.com/japan-ai-tools/genba-shorui">GitHub</a></p>
+</div>
+
+<div class="card">
+<h2>取引先インボイス見張り</h2>
+<p>取引先の一覧(CSV)と国税庁の公表データを照らして、取消・失効と、前回から変わった取引先だけを出します。通信しません。</p>
+<p><a href="https://github.com/japan-ai-tools/invoice-watch">GitHub</a></p>
+</div>
+
+<div class="card">
+<h2>JP Invoice Check</h2>
+<p>適格請求書の記載事項と「税率ごとに1回」の端数処理を確かめる、AI エージェント向けの道具です。</p>
+<p><a href="https://github.com/japan-ai-tools/jp-invoice-check">GitHub</a></p>
+</div>
+
+<footer>
+<p>どの道具も税や法律の判断はしません。最終の判断は税理士などの専門家にご確認ください。国税庁の公表データを使う道具は、国税庁が作ったり保証したりしたものではありません。</p>
+</footer>
+</main>
+</body>
+</html>
