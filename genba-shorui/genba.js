@@ -2,7 +2,7 @@
    通信しない・標準の部品だけ。請求書の検査は jp-invoice-check と同じ決まり(JPInvoice)を使う。MIT・nexus-tools */
 (function (root) {
   "use strict";
-  var VERSION = "0.6.2";
+  var VERSION = "0.7.0";
   var MAX_ITEMS = 300;              // 1つの書類の品目の上限(大きすぎる入力で固まらないため)
   var MAX_YEN = 100000000000;       // 1行の金額の上限 1,000億円(打ち間違いを止める)
   var J = root.JPInvoice || (typeof require === "function" ? require("./jpinvoice_core.js") : null);
@@ -107,21 +107,31 @@
     var est = {kind: "estimate", site: report.site, date: opts.date || report.date, buyer: nfkc(opts.buyer).trim(),
       valid_days: opts.valid_days || 30, price_basis: "exclusive", rounding: opts.rounding || "floor", items: items};
     est.totals = totalsByRate(items, est.price_basis, est.rounding);
-    est.breakdown = breakdown(items);
+    est.five_items = FIVE_MODES[opts.five_items] ? opts.five_items : "";
+    est.breakdown = breakdown(items, est.five_items);
     est.notices = breakdownNotices(est.breakdown, items);
     return est;
   }
 
   // 区分ごとの税抜の合計(書いた区分だけ。0円の区分は出さない)
-  function breakdown(items) {
+  // 0.7.0: five_items を "zero" か "fuka" にすると、公共工事の見積内訳書の5項目のうち書いていない項目も表に並べ、
+  // 「0円」(和歌山県の Q&A の書き方)か「計上不可」(福島県の書き方)と書く。合計の金額は変えない。どちらにするかは使う人が出す先の決まりで選ぶ
+  var FIVE_ITEMS = ["労務費", "材料費", "法定福利費", "安全衛生経費", "建退共掛金"];
+  var FIVE_MODES = {zero: "0円", fuka: "計上不可"};
+  function breakdown(items, five) {
     var sums = {};
     items.forEach(function (it) { var k = it.category || "その他"; sums[k] = (sums[k] || 0) + it.amount; });
-    return CATEGORIES.filter(function (k) { return sums[k] != null; }).map(function (k) { return {category: k, amount: sums[k]}; });
+    var out = CATEGORIES.filter(function (k) { return sums[k] != null || (FIVE_MODES[five] && FIVE_ITEMS.indexOf(k) >= 0); }).map(function (k) {
+      if (sums[k] != null) return {category: k, amount: sums[k]};
+      return {category: k, amount: 0, filled: five, text: FIVE_MODES[five]};   // 書いていない項目: 金額は0のまま、表には選んだ書き方
+    });
+    return out;
   }
+  function breakdownText(b) { return b.filled ? b.text : b.amount.toLocaleString("ja-JP") + "円"; }
   // お知らせ(止めない)。法律の判断はしない。内訳を書くかは使う人が決める
   function breakdownNotices(bd, items) {
-    var has = {}, out = [];
-    bd.forEach(function (b) { has[b.category] = true; });
+    var has = {}, out = [], filled = [];
+    bd.forEach(function (b) { if (b.filled) filled.push(b.category); else has[b.category] = true; });
     if (!has["労務費"]) out.push({code: "I_LABOR_NOT_SHOWN", message_ja: "労務費の内訳がありません。改正建設業法(2025-12-12 全面施行)で、材料費・労務費などの内訳を明示した見積は努力義務です。行に [労務] を付けるか、単位を「人工」にすると分けて出します。"});
     if (has["労務費"] && !has["法定福利費"]) out.push({code: "I_WELFARE_NOT_SHOWN", message_ja: "法定福利費(一人親方は「法定福利費相当額」)の行がありません。見積の内訳に入れる経費の1つです。入れる場合は行に [法定福利] を付けてください。"});
     var days = (items || []).filter(function (it) { return it.unit === "人工"; });
@@ -129,10 +139,12 @@
       var shown = days.slice(0, 5).map(function (it) { return it.description + " " + it.unit_price.toLocaleString("ja-JP") + "円"; }).join("、") + (days.length > 5 ? " ほか" + (days.length - 5) + "行" : "");
       out.push({code: "I_LABOR_DAY_RATE", message_ja: "1人工あたりの単価: " + shown + "。公共工事設計労務単価(国土交通省・令和8年3月から適用・8時間あたり)は、事業主が負担する必要経費(法定福利費の事業主負担分・安全管理費など)を含まない値で、それを加えた参考値は括弧書きで別に示されています。単価を比べるときは、どちらの値と比べているかを確かめてください(このアプリは金額の妥当さを判断しません)。"});
     }
+    if (filled.length && !(has["労務費"] && has["法定福利費"])) out.push({code: "I_FIVE_ITEMS_FILLED", message_ja: "書いていない項目(" + filled.join("・") + ")を、内訳の表に「" + FIVE_MODES[bd.filter(function (b) { return b.filled; })[0].filled] + "」と書きました。金額の合計は変えていません。労務費・法定福利費の行がある時は、行に [労務] [法定福利] を付けて分けてください。書き方は出す先の決まりで確かめてください(このアプリは発注者ごとの決まりは判断しません)。"});
     // 0.6.1(0.6.2 で和歌山県の「0」と建退共の注記): 労務費と法定福利費まで分けている人にだけ、公共工事で求められる5項目の残りを知らせる(止めない・発注者ごとの決まりは判断しない)
     if (has["労務費"] && has["法定福利費"]) {
       var five = ["労務費", "材料費", "法定福利費", "安全衛生経費", "建退共掛金"], miss = five.filter(function (k) { return !has[k]; });
-      if (miss.length) out.push({code: "I_PUBLIC_FIVE_ITEMS", message_ja: "公共工事の見積内訳書では、労務費・材料費・法定福利費・安全衛生経費・建退共掛金の5項目をすべて書くよう求める発注者があります(例: 福島県は令和8年6月1日以降に入札公告する県の工事で、書いていない内訳書は原則無効。出せない項目は「計上不可」などと書く。和歌山県の入札の Q&A は、該当がない経費は空欄にせず「0」と書く)。書き方は出す先の決まりに合わせてください。建退共掛金は、元請などが証紙の交付の事務を引き受けている場合は計上しないことがあります(国土交通省「労務費に関する基準」の運用方針)。この見積に無い項目: " + miss.join("・") + "。民間の工事で書くかは使う人が決めます(このアプリは発注者ごとの決まりは判断しません)。"});
+      if (miss.length && filled.length) out.push({code: "I_FIVE_ITEMS_FILLED", message_ja: "書いていない項目(" + filled.join("・") + ")を、内訳の表に「" + FIVE_MODES[bd.filter(function (b) { return b.filled; })[0].filled] + "」と書きました。金額の合計は変えていません。この書き方でよいかは出す先の決まり(入札の公告・Q&A など)で確かめてください(福島県は「計上不可」などと書ける、和歌山県の入札の Q&A は空欄にせず「0」と書く)。建退共掛金は、元請などが証紙の交付の事務を引き受けている場合は計上しないことがあります(国土交通省「労務費に関する基準」の運用方針)。このアプリは発注者ごとの決まりは判断しません。"});
+      else if (miss.length) out.push({code: "I_PUBLIC_FIVE_ITEMS", message_ja: "公共工事の見積内訳書では、労務費・材料費・法定福利費・安全衛生経費・建退共掛金の5項目をすべて書くよう求める発注者があります(例: 福島県は令和8年6月1日以降に入札公告する県の工事で、書いていない内訳書は原則無効。出せない項目は「計上不可」などと書く。和歌山県の入札の Q&A は、該当がない経費は空欄にせず「0」と書く)。書き方は出す先の決まりに合わせてください。建退共掛金は、元請などが証紙の交付の事務を引き受けている場合は計上しないことがあります(国土交通省「労務費に関する基準」の運用方針)。この見積に無い項目: " + miss.join("・") + "。民間の工事で書くかは使う人が決めます(このアプリは発注者ごとの決まりは判断しません)。"});
     }
     return out;
   }
@@ -303,6 +315,11 @@
       "作業した人": r.workers.map(function (w) { return w.name + " " + qtyText(w.hours100) + "時間"; }).join("、"),
       "作業の記録": r.notes.join("、"), "有効期限": kind === "estimate" ? "発行から" + e.valid_days + "日" : ""
     };
+    // 0.7.0: 見積内訳書の5項目(Excel のひな形の {{労務費}} など・紙の用紙)。書いていない項目は空、0円・計上不可を選んだ時はその書き方
+    FIVE_ITEMS.forEach(function (k) {
+      var b = (e.breakdown || []).filter(function (x) { return x.category === k; })[0];
+      fields[k] = !b ? "" : (b.filled ? (b.filled === "zero" ? 0 : b.text) : b.amount);
+    });
     var items = e.items.map(function (it, i) {
       return {"No": i + 1, "品名": it.description + (it.reduced ? " ※" : ""), "数量": it.qty100 / 100, "単位": it.unit, "単価": it.unit_price,
         "金額": it.amount, "税率": it.rate + "%" + (it.reduced ? "(軽減)" : ""), "区分": it.category || "その他"};
@@ -334,7 +351,7 @@
   }
   function serializePaper(p) { return JSON.stringify(normalizePaper(p)); }
   function FIELD_KEYS_ALL() {
-    return ["書類名", "現場名", "日付", "天気", "お客様", "自分の名前", "登録番号", "住所", "電話", "振込先", "備考", "合計", "10%対象", "消費税10%", "8%対象", "消費税8%", "請求金額", "軽減の注記", "作業した人", "作業の記録", "有効期限"].concat(PAPER_ITEM_KEYS);
+    return ["書類名", "現場名", "日付", "天気", "お客様", "自分の名前", "登録番号", "住所", "電話", "振込先", "備考", "合計", "10%対象", "消費税10%", "8%対象", "消費税8%", "請求金額", "軽減の注記", "作業した人", "作業の記録", "有効期限"].concat(FIVE_ITEMS, PAPER_ITEM_KEYS);
   }
   function yenText(v) { return typeof v === "number" ? v.toLocaleString("ja-JP") : String(v == null ? "" : v); }
   // 印字する文字と位置(mm・ずれの補正込み)。品目の列は「行の間隔」ずつ下へ、決めた行数まで
@@ -360,7 +377,7 @@
   }
 
   var api = {VERSION: VERSION, MAX_ITEMS: MAX_ITEMS, parseLine: parseLine, parseMemo: parseMemo, parseQty: parseQty, parseYen: parseYen, qtyText: qtyText,
-    lineAmount: lineAmount, CATEGORIES: CATEGORIES, breakdown: breakdown, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
+    lineAmount: lineAmount, CATEGORIES: CATEGORIES, FIVE_ITEMS: FIVE_ITEMS, FIVE_MODES: FIVE_MODES, breakdown: breakdown, breakdownText: breakdownText, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
     COLUMNS: COLUMNS, COLUMNS_REQUIRED: COLUMNS_REQUIRED, defaultSettings: defaultSettings, normalizeSettings: normalizeSettings, migrateCompany: migrateCompany, exportSettings: exportSettings, importSettings: importSettings,
     KIND_TITLE: KIND_TITLE, docData: docData, dateJa: dateJa, PAPERS: PAPERS, PAPER_ITEM_KEYS: PAPER_ITEM_KEYS, PAPER_FIELD_KEYS: FIELD_KEYS_ALL(), defaultPaper: defaultPaper, normalizePaper: normalizePaper, serializePaper: serializePaper, paperTexts: paperTexts};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Genba = api;
