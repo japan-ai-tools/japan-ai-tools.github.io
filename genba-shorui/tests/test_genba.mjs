@@ -117,6 +117,32 @@ t("0.6.1 公共工事の見積内訳書の5項目: 労務費と法定福利費�
   const plain = G.fromMemo({ site: "s", date: "2026-11-25", memo: "クロス 1㎡ @600" }, ISSUER, { buyer: "b" });
   assert.ok(!plain.estimate.notices.some((x) => x.code === "I_PUBLIC_FIVE_ITEMS"));   // 内訳を使わない人には出さない
 });
+t("0.7.0 書いていない5項目を 0円・計上不可で表に並べる(合計は変えない・既定は出さない)", () => {
+  const memo = "[材料] クロス 1㎡ @600\n[労務] 片付け 1式 @9000\n[法定福利] 法定福利 1式 @1000";
+  const base = G.fromMemo({ site: "s", date: "2026-12-05", memo }, ISSUER, { buyer: "b" });
+  assert.equal(base.estimate.five_items, "");
+  assert.deepEqual(base.estimate.breakdown.map((b) => b.category), ["材料費", "労務費", "法定福利費"]);   // 既定は今までどおり
+  const zero = G.fromMemo({ site: "s", date: "2026-12-05", memo }, ISSUER, { buyer: "b", five_items: "zero" });
+  assert.deepEqual(zero.estimate.breakdown.map((b) => [b.category, G.breakdownText(b)]),
+    [["材料費", "600円"], ["労務費", "9,000円"], ["法定福利費", "1,000円"], ["安全衛生経費", "0円"], ["建退共掛金", "0円"]]);
+  assert.equal(zero.invoice.grand_total, base.invoice.grand_total);                  // 合計は変えない
+  const codes = zero.estimate.notices.map((x) => x.code);
+  assert.ok(codes.includes("I_FIVE_ITEMS_FILLED") && !codes.includes("I_PUBLIC_FIVE_ITEMS"));
+  const fm = zero.estimate.notices.find((x) => x.code === "I_FIVE_ITEMS_FILLED").message_ja;
+  assert.ok(fm.includes("安全衛生経費・建退共掛金") && fm.includes("「0円」") && fm.includes("証紙") && !/違反|安い|高い/.test(fm));
+  const fuka = G.fromMemo({ site: "s", date: "2026-12-05", memo }, ISSUER, { buyer: "b", five_items: "fuka" });
+  assert.deepEqual(fuka.estimate.breakdown.slice(3).map((b) => G.breakdownText(b)), ["計上不可", "計上不可"]);
+  const d = G.docData(fuka, {}, "estimate");                                          // Excel のひな形・紙の用紙の欄
+  assert.deepEqual([d.fields.労務費, d.fields.材料費, d.fields.法定福利費, d.fields.安全衛生経費, d.fields.建退共掛金], [9000, 600, 1000, "計上不可", "計上不可"]);
+  assert.deepEqual(G.docData(zero, {}, "estimate").fields.建退共掛金, 0);
+  assert.equal(G.docData(base, {}, "estimate").fields.安全衛生経費, "");               // 選んでいない時は空
+  assert.ok(G.normalizePaper({ fields: [{ key: "労務費", x: 10, y: 10 }] }).fields.length === 1);   // 紙の用紙にも置ける
+  const odd = G.fromMemo({ site: "s", date: "2026-12-05", memo }, ISSUER, { buyer: "b", five_items: "<script>" });
+  assert.equal(odd.estimate.five_items, "");                                          // 知らない値は「出さない」
+  const plain = G.fromMemo({ site: "s", date: "2026-12-05", memo: "クロス 1㎡ @600" }, ISSUER, { buyer: "b", five_items: "fuka" });
+  assert.equal(plain.estimate.breakdown.length, 6);                                   // その他+5項目
+  assert.ok(plain.estimate.notices.some((x) => x.code === "I_FIVE_ITEMS_FILLED"));
+});
 t("0.4.0 画面: はじめて開くと見本が入り、1回押すと3つの書類ができる(簡単な偽の画面で動かす)", () => {
   const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
   const page = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "index.html"), "utf8");
