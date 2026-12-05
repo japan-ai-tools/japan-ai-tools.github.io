@@ -78,7 +78,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
 <div id="thumbs" class="photos"></div>
 
 <h2>2. 請求先と自分</h2>
-<div class="row"><label>お客様(請求先) <input id="buyer" placeholder="例: 山田 太郎 様"></label><label>端数処理 <select id="rounding"><option value="floor">切捨て</option><option value="half_up">四捨五入</option><option value="ceil">切上げ</option></select></label></div>
+<div class="row"><label>お客様(請求先) <input id="buyer" placeholder="例: 山田 太郎 様"></label><label>端数処理 <select id="rounding"><option value="floor">切捨て</option><option value="half_up">四捨五入</option><option value="ceil">切上げ</option></select></label><label title="公共工事の見積内訳書で、書いていない項目(労務費・材料費・法定福利費・安全衛生経費・建退共掛金)の書き方。出す先の決まりに合わせて選ぶ">内訳で書いていない項目 <select id="five_items"><option value="">出さない</option><option value="zero">0円と書く</option><option value="fuka">計上不可と書く</option></select></label></div>
 <div class="row"><label>自分の屋号・名前 <input id="issuer"></label><label>登録番号(T+13桁) <input id="regno" placeholder="T0000000000000"></label></div>
 <p><button id="make">3つの書類を作る</button> <button class="sub" id="sample">見本を入れる</button> <button class="sub" id="clear">入力を消す</button></p>
 <div id="msg"></div>
@@ -156,7 +156,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
   function readStore(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function writeStore(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   var $ = function (id) { return document.getElementById(id); };
-  var F = ["site", "date", "weather", "workers", "memo", "buyer", "rounding", "issuer", "regno"];
+  var F = ["site", "date", "weather", "workers", "memo", "buyer", "rounding", "five_items", "issuer", "regno"];
   $("ver").textContent = G.VERSION;
   function yen(n) { return n.toLocaleString("ja-JP") + "円"; }
   function esc(s) { return J.esc(s); }
@@ -233,7 +233,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
 
     h.push("<div class='doc' id='d-estimate'" + ac + "><h2>御見積書</h2>" + docHead("estimate") + "<p>" + esc(honor(e.buyer)) + " / " + esc(e.date) + " / 現場: " + esc(e.site) + " / 有効期限: 発行から" + e.valid_days + "日</p>");
     h.push(itemTable(e.items) + "<table>" + totalsRows(e.totals) + "</table>");
-    if (e.breakdown.length > 1 || (e.breakdown[0] && e.breakdown[0].category !== "その他")) h.push("<p><b>内訳(税抜)</b></p><table>" + e.breakdown.map(function (b) { return "<tr><td>" + esc(b.category) + "</td><td class='n'>" + yen(b.amount) + "</td></tr>"; }).join("") + "</table>");
+    if (e.breakdown.length > 1 || (e.breakdown[0] && e.breakdown[0].category !== "その他")) h.push("<p><b>内訳(税抜)</b></p><table>" + e.breakdown.map(function (b) { return "<tr><td>" + esc(b.category) + "</td><td class='n'>" + esc(G.breakdownText(b)) + "</td></tr>"; }).join("") + "</table>");
     h.push("<p><b>御見積金額(税込) " + yen(iv.grand_total) + "</b></p><p class='small'>※は軽減税率(8%)の対象。消費税は税率ごとの合計に1回だけ端数処理しています。</p>");
     if (e.notices.length) h.push("<div class='box noprint warn'><b>見積の内訳のお知らせ(止めません)</b><ul>" + e.notices.map(function (m) { return "<li><code>" + esc(m.code) + "</code> " + esc(m.message_ja) + "</li>"; }).join("") + "</ul></div>");
     h.push(docFoot());
@@ -254,7 +254,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
     $("msg").innerHTML = "";
     try {
       var out = G.fromMemo({site: $("site").value, date: $("date").value, weather: $("weather").value, memo: $("memo").value, workers: workers(), photos: photos.map(function (p) { return p.name; })},
-        {name: $("issuer").value, registration_number: $("regno").value}, {buyer: $("buyer").value, rounding: $("rounding").value});
+        {name: $("issuer").value, registration_number: $("regno").value}, {buyer: $("buyer").value, rounding: $("rounding").value, five_items: $("five_items").value});
       lastOut = out;
       render(out);
       return true;
@@ -378,7 +378,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
     if (make()) $("docs").scrollIntoView({behavior: "smooth", block: "start"});
   });
   $("clear").addEventListener("click", function () {
-    F.forEach(function (k) { if (k !== "rounding" && k !== "date") $(k).value = ""; });
+    F.forEach(function (k) { if (k !== "rounding" && k !== "date" && k !== "five_items") $(k).value = ""; });
     $("issuer").value = settings.name; $("regno").value = settings.regno;   // 自社の設定の屋号・登録番号は残す
     $("docs").innerHTML = ""; lastOut = null; save();
   });
