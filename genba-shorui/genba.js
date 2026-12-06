@@ -2,7 +2,7 @@
    通信しない・標準の部品だけ。請求書の検査は jp-invoice-check と同じ決まり(JPInvoice)を使う。MIT・nexus-tools */
 (function (root) {
   "use strict";
-  var VERSION = "0.7.0";
+  var VERSION = "0.8.0";
   var MAX_ITEMS = 300;              // 1つの書類の品目の上限(大きすぎる入力で固まらないため)
   var MAX_YEN = 100000000000;       // 1行の金額の上限 1,000億円(打ち間違いを止める)
   var J = root.JPInvoice || (typeof require === "function" ? require("./jpinvoice_core.js") : null);
@@ -55,6 +55,15 @@
     if (cm) t = t.replace(CAT_RE, " ").replace(/\s+/g, " ").trim();
     var reduced = /※|軽減/.test(t);
     t = t.replace(/※|\(軽減\)|軽減/g, "").trim();
+    var pm = PCT_RE.exec(t);
+    if (pm) {
+      var bp = parsePct(pm[3]);
+      if (bp == null) return {note: nfkc(line).trim()};
+      var pc = category || pctCategory(pm[1]);
+      var pit = {description: pm[1].trim(), qty100: 100, unit: "式", unit_price: 0, rate: reduced ? 8 : 10, reduced: reduced, pct: {base: pm[2], bp: bp}};
+      if (pc) pit.category = pc;
+      return {item: pit};
+    }
     var m = LINE_RE.exec(t) || LINE_RE2.exec(t);
     if (!m) return {note: nfkc(line).trim()};
     var qty = parseQty(m[2]), price = parseYen(m[4]);
@@ -66,6 +75,41 @@
     return {item: it};
   }
 
+  // 0.8.0 率で書く行: 「法定福利費相当額 労務費の15.5%」「安全衛生経費 小計の2%」。
+  // 率は使う人が決めた値(NEXUS は率を決めない・判断しない)。元になる金額は同じメモの品目の合計(率の行どうしは足さない)。
+  // 金額は 元の合計 × 率 の円未満切り捨て。元が0円の時は品目にせず作業の記録に残す(値段を作らない)
+  var PCT_BASES = ["労務費", "材料費", "小計"];
+  var PCT_RE = /^(.+?)[\s ]*(労務費|材料費|小計)\s*(?:の|×|x|X|\*)?\s*(\d{1,3}(?:\.\d{1,2})?)\s*(?:%|パーセント)$/;
+  function parsePct(s) {
+    var p = String(s).split("."), bp = parseInt(p[0], 10) * 100 + parseInt(((p[1] || "") + "00").slice(0, 2), 10);
+    return bp > 0 && bp <= 10000 ? bp : null;
+  }
+  function pctText(bp) { return qtyText(bp) + "%"; }
+  function pctCategory(desc) {
+    var d = nfkc(desc);
+    if (/法定福利/.test(d)) return "法定福利費";
+    if (/安全/.test(d)) return "安全衛生経費";
+    if (/建退共/.test(d)) return "建退共掛金";
+    return null;
+  }
+  function resolvePct(items, notes) {
+    var plain = items.filter(function (it) { return !it.pct; }), out = [];
+    items.forEach(function (it) {
+      if (!it.pct) { out.push(it); return; }
+      var base = plain.filter(function (x) { return it.pct.base === "小計" || (x.category || (x.unit === "人工" ? "労務費" : "")) === it.pct.base; })
+        .reduce(function (s, x) { return s + lineAmount(x); }, 0);
+      var label = it.description + " " + it.pct.base + "の" + pctText(it.pct.bp);
+      if (!base) { notes.push(label + "(元になる" + it.pct.base + "の品目がないため金額にしていません)"); return; }
+      var amount = Math.floor(base * it.pct.bp / 10000);
+      if (!amount) { notes.push(label + "(1円未満になるため金額にしていません)"); return; }
+      it.unit_price = amount;
+      it.pct = {base: it.pct.base, bp: it.pct.bp, base_amount: base};
+      it.description = it.description + "(" + it.pct.base + " " + base.toLocaleString("ja-JP") + "円 × " + pctText(it.pct.bp) + ")";
+      out.push(it);
+    });
+    return out;
+  }
+
   function parseMemo(text) {
     var lines = nfkc(text).split(/\r?\n/), items = [], notes = [];
     lines.forEach(function (l) {
@@ -73,6 +117,8 @@
       if (!r) return;
       if (r.item) items.push(r.item); else notes.push(r.note);
     });
+    if (items.length > MAX_ITEMS) throw err("品目が多すぎます(" + items.length + "件)。1つの書類は " + MAX_ITEMS + " 件までです。");
+    items = resolvePct(items, notes);
     if (items.length > MAX_ITEMS) throw err("品目が多すぎます(" + items.length + "件)。1つの書類は " + MAX_ITEMS + " 件までです。");
     return {items: items, notes: notes};
   }
@@ -133,7 +179,7 @@
     var has = {}, out = [], filled = [];
     bd.forEach(function (b) { if (b.filled) filled.push(b.category); else has[b.category] = true; });
     if (!has["労務費"]) out.push({code: "I_LABOR_NOT_SHOWN", message_ja: "労務費の内訳がありません。改正建設業法(2025-12-12 全面施行)で、材料費・労務費などの内訳を明示した見積は努力義務です。行に [労務] を付けるか、単位を「人工」にすると分けて出します。"});
-    if (has["労務費"] && !has["法定福利費"]) out.push({code: "I_WELFARE_NOT_SHOWN", message_ja: "法定福利費(一人親方は「法定福利費相当額」)の行がありません。見積の内訳に入れる経費の1つです。入れる場合は行に [法定福利] を付けてください。"});
+    if (has["労務費"] && !has["法定福利費"]) out.push({code: "I_WELFARE_NOT_SHOWN", message_ja: "法定福利費(一人親方は「法定福利費相当額」)の行がありません。見積の内訳に入れる経費の1つです。入れる場合は行に [法定福利] を付けるか、「法定福利費相当額 労務費の○%」と率で書いてください(率は自分で決めた値。このページは率を決めません)。"});
     var days = (items || []).filter(function (it) { return it.unit === "人工"; });
     if (days.length) {
       var shown = days.slice(0, 5).map(function (it) { return it.description + " " + it.unit_price.toLocaleString("ja-JP") + "円"; }).join("、") + (days.length > 5 ? " ほか" + (days.length - 5) + "行" : "");
@@ -377,7 +423,7 @@
   }
 
   var api = {VERSION: VERSION, MAX_ITEMS: MAX_ITEMS, parseLine: parseLine, parseMemo: parseMemo, parseQty: parseQty, parseYen: parseYen, qtyText: qtyText,
-    lineAmount: lineAmount, CATEGORIES: CATEGORIES, FIVE_ITEMS: FIVE_ITEMS, FIVE_MODES: FIVE_MODES, breakdown: breakdown, breakdownText: breakdownText, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
+    lineAmount: lineAmount, PCT_BASES: PCT_BASES, CATEGORIES: CATEGORIES, FIVE_ITEMS: FIVE_ITEMS, FIVE_MODES: FIVE_MODES, breakdown: breakdown, breakdownText: breakdownText, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
     COLUMNS: COLUMNS, COLUMNS_REQUIRED: COLUMNS_REQUIRED, defaultSettings: defaultSettings, normalizeSettings: normalizeSettings, migrateCompany: migrateCompany, exportSettings: exportSettings, importSettings: importSettings,
     KIND_TITLE: KIND_TITLE, docData: docData, dateJa: dateJa, PAPERS: PAPERS, PAPER_ITEM_KEYS: PAPER_ITEM_KEYS, PAPER_FIELD_KEYS: FIELD_KEYS_ALL(), defaultPaper: defaultPaper, normalizePaper: normalizePaper, serializePaper: serializePaper, paperTexts: paperTexts};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Genba = api;
