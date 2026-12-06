@@ -416,4 +416,36 @@ t("0.6.0 先に出た軽い版の会社の書式(genba-shorui:company:v1)を引�
   assert.equal(s.name, "");
   assert.deepEqual(G.migrateCompany(null).accent, "#1f5fa8");
 });
+t("0.8.0 率で書く行: 労務費・材料費・小計の合計 × 率(円未満切り捨て・計算の元を品名に残す)", () => {
+  const m = G.parseMemo("クロス張替え 12.5㎡ @1,200\n大工 3人工 @25000\n[材料] ボード 20枚 @850\n法定福利費相当額 労務費の15.5%\n安全衛生経費 小計の2%\n[建退共] 掛金 労務費×1.25%\n資材の経費 材料費の3%");
+  const by = Object.fromEntries(m.items.map((it) => [it.category || "その他", it]));
+  assert.equal(by["法定福利費"].unit_price, 11625);                         // 75,000 × 15.5%
+  assert.equal(by["法定福利費"].description, "法定福利費相当額(労務費 75,000円 × 15.5%)");
+  assert.equal(by["安全衛生経費"].unit_price, 2140);                        // 小計 15,000+75,000+17,000=107,000 × 2%(率の行は足さない)
+  assert.equal(by["建退共掛金"].unit_price, 937);                           // 75,000 × 1.25% = 937.5 → 切り捨て
+  const zai = m.items.find((it) => it.description.startsWith("資材の経費"));
+  assert.equal(zai.unit_price, 510); assert.equal(zai.category, undefined); // 区分の語がなければ「その他」(勝手に区分しない)
+  assert.equal(by["法定福利費"].qty100, 100); assert.equal(by["法定福利費"].unit, "式");
+  assert.deepEqual(by["法定福利費"].pct, { base: "労務費", bp: 1550, base_amount: 75000 });
+});
+t("0.8.0 率で書く行: 元がない・0%・100%超は品目にしない(値段を作らない)・話した言い方も読む", () => {
+  const m = G.parseMemo("クロス張替え 10㎡ @1000\n法定福利費相当額 労務費の15%\n諸経費 小計の0%\n諸経費 小計の150%\n端数 小計の0.01%");
+  assert.equal(m.items.length, 2);                                          // クロスと 0.01%(10,000 × 0.01% = 1円)
+  assert.equal(m.items[1].unit_price, 1);
+  assert.ok(m.notes.some((x) => x.includes("元になる労務費の品目がない")));
+  assert.ok(m.notes.includes("諸経費 小計の0%") && m.notes.includes("諸経費 小計の150%"));
+  const sp = G.parseMemo(G.fromSpeech("大工2人工単価25000円次法定福利費相当額労務費の15.5パーセント"));
+  assert.equal(sp.items.length, 2); assert.equal(sp.items[1].unit_price, 7750); assert.equal(sp.items[1].category, "法定福利費");
+  const red = G.parseMemo("弁当 2個 @500 ※\n容器代 小計の10% ※").items[1];
+  assert.equal(red.rate, 8); assert.equal(red.unit_price, 100);
+});
+t("0.8.0 率の行は見積・内訳・請求書の検査までそのまま流れる", () => {
+  const out = G.fromMemo({ site: "s", date: "2026-12-06", memo: "大工 3人工 @25000\n法定福利費相当額 労務費の15.5%" }, ISSUER, { buyer: "山田 様" });
+  assert.deepEqual(out.estimate.breakdown, [{ category: "労務費", amount: 75000 }, { category: "法定福利費", amount: 11625 }]);
+  assert.ok(!out.estimate.notices.some((n) => n.code === "I_WELFARE_NOT_SHOWN"));
+  assert.equal(out.invoice.grand_total, Math.floor(86625 * 1.1));
+  assert.equal(out.invoice.check.ok, true);
+  const w = G.fromMemo({ site: "s", date: "2026-12-06", memo: "大工 1人工 @25000" }, ISSUER, {}).estimate.notices.find((n) => n.code === "I_WELFARE_NOT_SHOWN");
+  assert.ok(w.message_ja.includes("労務費の○%"));
+});
 console.log(`genba tests ok: ${n}`);
