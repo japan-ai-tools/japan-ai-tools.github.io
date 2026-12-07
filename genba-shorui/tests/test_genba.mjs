@@ -448,4 +448,34 @@ t("0.8.0 率の行は見積・内訳・請求書の検査までそのまま流�
   const w = G.fromMemo({ site: "s", date: "2026-12-06", memo: "大工 1人工 @25000" }, ISSUER, {}).estimate.notices.find((n) => n.code === "I_WELFARE_NOT_SHOWN");
   assert.ok(w.message_ja.includes("労務費の○%"));
 });
+t("0.9.0 値引きの行: マイナスの1式の品目・書き方いろいろ・読めない値引きは足さない", () => {
+  const one = (l) => G.parseLine(l).item;
+  assert.equal(one("出精値引き -3,000円").unit_price, -3000);
+  assert.equal(one("値引き ▲1万").unit_price, -10000);
+  assert.equal(one("端数値引き 1式 500円").unit_price, -500);
+  assert.equal(one("割引 マイナス5000円").unit_price, -5000);
+  assert.equal(one("値引き 2個 @500").unit_price, -1000);                 // 数量 × 単価を引く
+  assert.equal(one("値引き 2個 @500").description, "値引き");
+  const r = one("出精値引き 1,000 ※");
+  assert.equal(r.rate, 8); assert.equal(r.category, "値引き"); assert.equal(r.discount, true); assert.equal(r.unit, "式");
+  for (const l of ["値引き 一部", "値引き 0円", "値引き 2個 @", "割引 小計の5%"]) assert.ok(G.parseLine(l).note, l);   // 足す品目にはならない
+  const sp = G.parseMemo(G.fromSpeech("クロス張り替え10平米単価1200円次出精値引きマイナス2000円"));
+  assert.equal(sp.items.length, 2); assert.equal(sp.items[1].unit_price, -2000);
+});
+t("0.9.0 値引きは同じ税率の合計から引き、税は値引き後に1回だけ・率の元には入れない・大きすぎる値引きは品目にしない", () => {
+  const out = G.fromMemo({ site: "s", date: "2026-12-07", memo: "クロス張替え 10㎡ @1200\n大工 1人工 @25000\n弁当 2個 @500 ※\n出精値引き -2,000円\n値引き 100円 ※\n諸経費 小計の10%" }, ISSUER, { buyer: "佐藤 様" });
+  const e = out.estimate;
+  assert.deepEqual(e.totals.map((x) => [x.rate, x.amount, x.tax]), [[10, 38800, 3880], [8, 900, 72]]);   // 12,000+25,000+3,800-2,000 / 1,000-100
+  assert.equal(e.items.find((it) => it.description.startsWith("諸経費")).unit_price, 3800);              // 小計 38,000(値引きを入れない)× 10%
+  assert.deepEqual(e.breakdown.find((b) => b.category === "値引き"), { category: "値引き", amount: -2100 });
+  assert.equal(G.breakdownText(e.breakdown.find((b) => b.category === "値引き")), "-2,100円");
+  assert.equal(out.invoice.grand_total, 38800 + 3880 + 900 + 72);
+  assert.equal(out.invoice.check.ok, true);
+  assert.ok(out.invoice.invoice.items.some((it) => it.description === "出精値引き" && it.amount === -2000));
+  const big = G.parseMemo("クロス 1㎡ @1000\n値引き 5000円\n弁当 1個 @500 ※\n値引き 100円");
+  assert.equal(big.items.length, 2);
+  assert.ok(big.notes.some((x) => x.includes("値引き 5,000円") && x.includes("より大きい")));
+  assert.equal(G.parseMemo("値引き 100円 ※\n弁当 1個 @500").items.length, 1);                         // 8%の品目がない値引きは引かない
+  assert.equal(G.VERSION, "0.9.0");
+});
 console.log(`genba tests ok: ${n}`);
