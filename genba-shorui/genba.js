@@ -2,7 +2,7 @@
    通信しない・標準の部品だけ。請求書の検査は jp-invoice-check と同じ決まり(JPInvoice)を使う。MIT・nexus-tools */
 (function (root) {
   "use strict";
-  var VERSION = "0.8.0";
+  var VERSION = "0.9.0";
   var MAX_ITEMS = 300;              // 1つの書類の品目の上限(大きすぎる入力で固まらないため)
   var MAX_YEN = 100000000000;       // 1行の金額の上限 1,000億円(打ち間違いを止める)
   var J = root.JPInvoice || (typeof require === "function" ? require("./jpinvoice_core.js") : null);
@@ -44,7 +44,7 @@
   var LINE_RE2 = new RegExp("^(.+?)[\\s ]+(\\d[\\d,]*(?:\\.\\d{1,2})?)\\s*(" + UNIT_RE + ")\\s+([\\d,]+(?:万)?)\\s*円\\s*$");
   // 見積の内訳(改正建設業法 2025-12-12 全面施行: 材料費・労務費・法定福利費などの内訳を明示した見積は努力義務)。
   // 行の頭か終わりに [材料] [労務] [法定福利] [安全] [建退共] を書くと、その区分で集計する。「人工」は労務費とみなす
-  var CATEGORIES = ["材料費", "労務費", "法定福利費", "安全衛生経費", "建退共掛金", "その他"];
+  var CATEGORIES = ["材料費", "労務費", "法定福利費", "安全衛生経費", "建退共掛金", "その他", "値引き"];
   var CAT_TAG = {"材料": "材料費", "材料費": "材料費", "材": "材料費", "労務": "労務費", "労務費": "労務費", "法定福利": "法定福利費", "法定福利費": "法定福利費", "福利": "法定福利費",
     "安全": "安全衛生経費", "安全衛生": "安全衛生経費", "安全衛生経費": "安全衛生経費", "建退共": "建退共掛金", "建退共掛金": "建退共掛金", "その他": "その他", "経費": "その他"};
   var CAT_RE = /[\[【]\s*(材料費|材料|材|労務費|労務|法定福利費|法定福利|福利|安全衛生経費|安全衛生|安全|建退共掛金|建退共|その他|経費)\s*[\]】]/;
@@ -55,6 +55,20 @@
     if (cm) t = t.replace(CAT_RE, " ").replace(/\s+/g, " ").trim();
     var reduced = /※|軽減/.test(t);
     t = t.replace(/※|\(軽減\)|軽減/g, "").trim();
+    if (DISCOUNT_WORD.test(t)) {
+      // 0.9.0 値引きの行。値引きの語がある行は、読めても読めなくても「足す」品目にはしない(値引きが請求に足される事故を防ぐ)
+      var qm = LINE_RE.exec(t) || LINE_RE2.exec(t), dm = null, dv = null;
+      if (qm) {   // 「値引き 2個 @500」= 数量 × 単価(円未満切り捨て)を引く
+        var dq = parseQty(qm[2]), dp = parseYen(qm[4]);
+        if (dq != null && dp != null) { dm = [t, qm[1]]; dv = Math.floor(dq * dp / 100); }
+      } else {
+        dm = DISCOUNT_RE.exec(t);
+        if (dm && /[@×xX*]$/.test(dm[1].trim())) dm = null;
+        dv = dm ? parseYen(dm[2]) : null;
+      }
+      if (!dm || dv == null || dv === 0) return {note: nfkc(line).trim()};
+      return {item: {description: dm[1].trim(), qty100: 100, unit: "式", unit_price: -dv, rate: reduced ? 8 : 10, reduced: reduced, category: "値引き", discount: true}};
+    }
     var pm = PCT_RE.exec(t);
     if (pm) {
       var bp = parsePct(pm[3]);
@@ -92,8 +106,24 @@
     if (/建退共/.test(d)) return "建退共掛金";
     return null;
   }
+  // 0.9.0 値引き: 「出精値引き -3,000円」「値引き ▲1万」「端数値引き 1式 500円」。品名に 値引・割引・出精 のどれかがある行。
+  // 金額はマイナスの1式の品目にし、同じ税率の合計から引く(税率ごとに引くので、消費税も値引き後の額で1回だけ計算する)。
+  // 軽減税率(8%)の品目の値引きは行に「※」か「軽減」を付ける。値引きは率の行の元(労務費・小計など)に入れない。
+  // 値引きがその税率の品目の合計より大きい時は、品目にせず作業の記録に残す(マイナスの請求書を作らない)
+  var DISCOUNT_WORD = /値引|割引|出精/;
+  var DISCOUNT_RE = /^(.+?)[\s ]*(?:1\s*式\s*)?(?:-|‐|−|―|ー|▲|△|マイナス)?\s*([\d,]+(?:万)?)\s*円?$/;
+  function resolveDiscounts(items, notes) {
+    var pos = {}, neg = {};
+    items.forEach(function (it) { var k = it.rate, a = lineAmount(it); if (it.discount) neg[k] = (neg[k] || 0) - a; else pos[k] = (pos[k] || 0) + a; });
+    return items.filter(function (it) {
+      if (!it.discount || neg[it.rate] <= (pos[it.rate] || 0)) return true;
+      notes.push(it.description + " " + (-it.unit_price).toLocaleString("ja-JP") + "円(値引きが " + it.rate + "% の品目の合計 " + (pos[it.rate] || 0).toLocaleString("ja-JP") + "円 より大きいため金額にしていません)");
+      return false;
+    });
+  }
+
   function resolvePct(items, notes) {
-    var plain = items.filter(function (it) { return !it.pct; }), out = [];
+    var plain = items.filter(function (it) { return !it.pct && !it.discount; }), out = [];
     items.forEach(function (it) {
       if (!it.pct) { out.push(it); return; }
       var base = plain.filter(function (x) { return it.pct.base === "小計" || (x.category || (x.unit === "人工" ? "労務費" : "")) === it.pct.base; })
@@ -118,7 +148,7 @@
       if (r.item) items.push(r.item); else notes.push(r.note);
     });
     if (items.length > MAX_ITEMS) throw err("品目が多すぎます(" + items.length + "件)。1つの書類は " + MAX_ITEMS + " 件までです。");
-    items = resolvePct(items, notes);
+    items = resolveDiscounts(resolvePct(items, notes), notes);
     if (items.length > MAX_ITEMS) throw err("品目が多すぎます(" + items.length + "件)。1つの書類は " + MAX_ITEMS + " 件までです。");
     return {items: items, notes: notes};
   }
@@ -146,6 +176,7 @@
     opts = opts || {};
     var items = (report.items || []).map(function (it) {
       var c = {description: it.description, qty100: it.qty100, unit: it.unit, unit_price: it.unit_price, rate: it.rate, reduced: !!it.reduced, category: it.category || "その他"};
+      if (it.discount) c.discount = true;
       c.amount = lineAmount(c);
       return c;
     });
@@ -213,7 +244,7 @@
       buyer: {name: nfkc(opts.buyer || estimate.buyer).trim()},
       date: opts.date || estimate.date,
       price_basis: estimate.price_basis, rounding: estimate.rounding,
-      items: estimate.items.map(function (it) { return {description: it.description + "(" + qtyText(it.qty100) + it.unit + " × " + it.unit_price.toLocaleString("ja-JP") + "円)", amount: it.amount, rate: it.rate, reduced: it.reduced}; }),
+      items: estimate.items.map(function (it) { return {description: it.discount ? it.description : it.description + "(" + qtyText(it.qty100) + it.unit + " × " + it.unit_price.toLocaleString("ja-JP") + "円)", amount: it.amount, rate: it.rate, reduced: it.reduced}; }),
       totals: estimate.totals.map(function (t) { return {rate: t.rate, amount: t.amount, tax: t.tax}; })
     };
     var check = J.checkInvoice(inv, null, "issue");
