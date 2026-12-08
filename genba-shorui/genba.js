@@ -2,7 +2,7 @@
    通信しない・標準の部品だけ。請求書の検査は jp-invoice-check と同じ決まり(JPInvoice)を使う。MIT・nexus-tools */
 (function (root) {
   "use strict";
-  var VERSION = "0.9.0";
+  var VERSION = "0.11.0";
   var MAX_ITEMS = 300;              // 1つの書類の品目の上限(大きすぎる入力で固まらないため)
   var MAX_YEN = 100000000000;       // 1行の金額の上限 1,000億円(打ち間違いを止める)
   var J = root.JPInvoice || (typeof require === "function" ? require("./jpinvoice_core.js") : null);
@@ -55,6 +55,7 @@
     if (cm) t = t.replace(CAT_RE, " ").replace(/\s+/g, " ").trim();
     var reduced = /※|軽減/.test(t);
     t = t.replace(/※|\(軽減\)|軽減/g, "").trim();
+    if (PAID_WORD.test(t)) return parsePaid(t, nfkc(line).trim());
     if (DISCOUNT_WORD.test(t)) {
       // 0.9.0 値引きの行。値引きの語がある行は、読めても読めなくても「足す」品目にはしない(値引きが請求に足される事故を防ぐ)
       var qm = LINE_RE.exec(t) || LINE_RE2.exec(t), dm = null, dv = null;
@@ -87,6 +88,29 @@
     var it = {description: m[1].trim(), qty100: qty, unit: unit, unit_price: price, rate: reduced ? 8 : 10, reduced: reduced};
     if (category) it.category = category;
     return {item: it};
+  }
+
+  // 0.10.0 受け取り済みのお金: 「着手金 10万円 受領済み」「前受金 50,000円」「内金 1式 30000円」。
+  // 品名に 着手金・前受金・前払金・内金・前金・既入金・入金済・受領済 のどれかがある行は、読めても読めなくても「足す」品目にしない
+  // (前の版では「着手金 1式 100000円」が品目として請求に足され、消費税までかかっていた)。
+  // 金額は受け取った税込の額として扱い、請求書で「税込の合計 − 受け取り済み = 今回のご請求額」にする。消費税の計算(税率ごとの合計)は変えない。
+  // 金額が1つに決まらない行(数字が2つ以上・数字が無い)は作業の記録に残す(値段を作らない)。「室内金物」「前金具」は対象外
+  var PAID_WORD = /着手金|前受け?金|前払い?金|(?<!室)内金(?![物具属])|(?<!手)前金(?![物具属])|既入金|入金済|受領済|受取済|受け取り済/;
+  function parsePaid(t, raw) {
+    var desc = t.replace(/[\s ]*\(?\s*(?:受領済み?|入金済み?|受取済み?|受け取り済み?)\s*\)?[\s ]*$/, "").trim(), amount = null;
+    var qm = LINE_RE.exec(desc) || LINE_RE2.exec(desc), label = desc;
+    if (qm) {
+      var q = parseQty(qm[2]), pr = parseYen(qm[4]);
+      if (q != null && pr != null) { amount = Math.floor(q * pr / 100); label = qm[1].trim(); }
+    } else {
+      var nums = desc.match(/\d[\d,]*(?:\.\d+)?\s*万?/g) || [];
+      if (nums.length === 1) {
+        amount = parseYen(nums[0]);
+        label = desc.replace(/[\s ]*(?:-|‐|−|▲|△)?\s*\d[\d,]*(?:\.\d+)?\s*万?\s*円?[\s ]*/, " ").trim() || "受け取り済み";
+      }
+    }
+    if (amount == null || amount <= 0 || amount > MAX_YEN) return {note: raw};
+    return {paid: {description: label, amount: amount}};
   }
 
   // 0.8.0 率で書く行: 「法定福利費相当額 労務費の15.5%」「安全衛生経費 小計の2%」。
@@ -141,16 +165,16 @@
   }
 
   function parseMemo(text) {
-    var lines = nfkc(text).split(/\r?\n/), items = [], notes = [];
+    var lines = nfkc(text).split(/\r?\n/), items = [], notes = [], payments = [];
     lines.forEach(function (l) {
       var r = parseLine(l);
       if (!r) return;
-      if (r.item) items.push(r.item); else notes.push(r.note);
+      if (r.item) items.push(r.item); else if (r.paid) payments.push(r.paid); else notes.push(r.note);
     });
     if (items.length > MAX_ITEMS) throw err("品目が多すぎます(" + items.length + "件)。1つの書類は " + MAX_ITEMS + " 件までです。");
     items = resolveDiscounts(resolvePct(items, notes), notes);
     if (items.length > MAX_ITEMS) throw err("品目が多すぎます(" + items.length + "件)。1つの書類は " + MAX_ITEMS + " 件までです。");
-    return {items: items, notes: notes};
+    return {items: items, notes: notes, payments: payments};
   }
 
   // ---- 日報 ----
@@ -168,7 +192,7 @@
       return {name: name, hours100: h};
     });
     return {kind: "report", site: site, date: date, weather: nfkc(input.weather).trim(), workers: workers,
-      notes: memo.notes, items: memo.items, photos: (input.photos || []).map(function (p) { return nfkc(p).trim(); }).filter(Boolean)};
+      notes: memo.notes, items: memo.items, payments: memo.payments, photos: (input.photos || []).map(function (p) { return nfkc(p).trim(); }).filter(Boolean)};
   }
 
   // ---- 見積(日報の品目をそのまま流す。打ち直さない) ----
@@ -187,6 +211,8 @@
     est.five_items = FIVE_MODES[opts.five_items] ? opts.five_items : "";
     est.breakdown = breakdown(items, est.five_items);
     est.notices = breakdownNotices(est.breakdown, items);
+    est.payments = (report.payments || []).map(function (p) { return {description: p.description, amount: p.amount}; });
+    if (est.payments.length) est.notices.push({code: "I_PAYMENT_ON_INVOICE", message_ja: "受け取り済みのお金(" + est.payments.map(function (p) { return p.description + " " + p.amount.toLocaleString("ja-JP") + "円"; }).join("、") + ")は見積の金額に入れていません。請求書で税込の合計から差し引きます(消費税は品目の税率ごとの合計で計算し、受け取り済みの額では計算し直しません)。"});
     return est;
   }
 
@@ -236,6 +262,34 @@
   }
 
   // ---- 請求書(適格請求書)。作ったら jp-invoice-check と同じ決まりで検査して返す ----
+  // ---- 0.11.0 支払いの条件(お支払期限)。請求書の日付から暦で数える。土日祝の扱い・決め方は相手との約束で、このページは判断しない ----
+  // 決まりの書き方: "" なし / "eom:0" 当月末 / "eom:1" 月末締め翌月末 / "eom:2" 月末締め翌々月末 / "nm:D" 翌月D日(1〜28) / "days:N" 請求日からN日(1〜120)
+  function parseTerms(rule) {
+    var m = /^(eom|nm|days):(\d{1,3})$/.exec(String(rule == null ? "" : rule).trim());
+    if (!m) return null;
+    var k = m[1], v = +m[2];
+    if ((k === "eom" && v > 2) || (k === "nm" && (v < 1 || v > 28)) || (k === "days" && (v < 1 || v > 120))) return null;
+    return {kind: k, n: v};
+  }
+  function termsLabel(rule) {
+    var t = parseTerms(rule);
+    if (!t) return "";
+    if (t.kind === "eom") return ["当月末払い", "月末締め翌月末払い", "月末締め翌々月末払い"][t.n];
+    if (t.kind === "nm") return "月末締め翌月" + t.n + "日払い";
+    return "請求日から" + t.n + "日以内";
+  }
+  function ymd(y, m, d) { var x = new Date(Date.UTC(y, m, d)); return x.toISOString().slice(0, 10); }
+  function dueDate(date, rule) {
+    var t = parseTerms(rule), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ""));
+    if (!t || !m) return "";
+    var y = +m[1], mo = +m[2] - 1, d = +m[3];
+    if (ymd(y, mo, d) !== m[0]) return "";                      // 暦に無い日(2026-13-01 など)は出さない
+    if (t.kind === "eom") return ymd(y, mo + t.n + 1, 0);     // 0日 = 前の月の末日(うるう年も暦どおり)
+    if (t.kind === "nm") return ymd(y, mo + 1, t.n);
+    return ymd(y, mo, d + t.n);
+  }
+  var TERMS = ["", "eom:0", "eom:1", "eom:2", "nm:5", "nm:10", "nm:15", "nm:20", "nm:25", "days:7", "days:10", "days:14", "days:30", "days:45", "days:60"];
+
   function makeInvoice(estimate, issuer, opts) {
     opts = opts || {};
     issuer = issuer || {};
@@ -249,7 +303,16 @@
     };
     var check = J.checkInvoice(inv, null, "issue");
     var total = inv.totals.reduce(function (s, t) { return s + t.amount + t.tax; }, 0);
-    return {kind: "invoice", site: estimate.site, invoice: inv, check: check, grand_total: total};
+    // 0.10.0 受け取り済み(着手金など)を税込の合計から差し引く。合計より大きい時は差し引かずに知らせる(マイナスの請求書を作らない)
+    var paid = (estimate.payments || []).slice(), paidTotal = paid.reduce(function (s, p) { return s + p.amount; }, 0), payNotes = [];
+    if (paidTotal > total) {
+      payNotes.push("受け取り済みのお金の合計 " + paidTotal.toLocaleString("ja-JP") + "円 が請求の税込の合計 " + total.toLocaleString("ja-JP") + "円 より大きいため、差し引いていません。金額を確かめてください。");
+      paid = []; paidTotal = 0;
+    }
+    // 0.11.0 お支払期限(自社の設定の支払いの条件から)。決まりが無い・読めない時は出さない
+    var terms = parseTerms(opts.pay_terms) ? String(opts.pay_terms).trim() : "";
+    return {kind: "invoice", site: estimate.site, invoice: inv, check: check, grand_total: total, paid: paid, paid_total: paidTotal, balance_due: total - paidTotal, payment_notes: payNotes,
+      pay_terms: terms, pay_terms_label: termsLabel(terms), due_date: dueDate(inv.date, terms)};
   }
 
 
@@ -326,7 +389,7 @@
   var MAX_IMAGE = 1500000;                                       // 画像1つ(data URL)約1.5MB まで
   var SETTINGS_LIMITS = {name: 100, regno: 20, address: 200, phone: 40, bank: 300, footer: 500};
   function defaultSettings() {
-    return {name: "", regno: "", address: "", phone: "", bank: "", footer: "", logo: "", seal: "", accent: DEFAULT_ACCENT, columns: COLUMNS.slice()};
+    return {name: "", regno: "", address: "", phone: "", bank: "", footer: "", pay_terms: "", logo: "", seal: "", accent: DEFAULT_ACCENT, columns: COLUMNS.slice()};
   }
   function cleanImage(v) {
     v = String(v == null ? "" : v);
@@ -339,6 +402,7 @@
       if (raw[k] != null) s[k] = String(raw[k]).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, SETTINGS_LIMITS[k]);
     });
     s.logo = cleanImage(raw.logo); s.seal = cleanImage(raw.seal);
+    if (parseTerms(raw.pay_terms)) s.pay_terms = String(raw.pay_terms).trim();   // 0.11.0 読めない決まりは「なし」
     if (/^#[0-9a-fA-F]{6}$/.test(String(raw.accent || ""))) s.accent = String(raw.accent).toLowerCase();
     if (Array.isArray(raw.columns)) {
       var cols = [];
@@ -388,9 +452,11 @@
       "合計": e.totals.reduce(function (a, t) { return a + t.amount; }, 0),
       "10%対象": by[10] ? by[10].amount : 0, "消費税10%": by[10] ? by[10].tax : 0,
       "8%対象": by[8] ? by[8].amount : 0, "消費税8%": by[8] ? by[8].tax : 0,
-      "請求金額": iv.grand_total, "軽減の注記": reduced ? "※は軽減税率(8%)の対象です。" : "",
+      "請求金額": kind === "invoice" ? (iv.balance_due == null ? iv.grand_total : iv.balance_due) : iv.grand_total,
+      "税込合計": iv.grand_total, "既入金": kind === "invoice" && iv.paid_total ? iv.paid_total : "", "軽減の注記": reduced ? "※は軽減税率(8%)の対象です。" : "",
       "作業した人": r.workers.map(function (w) { return w.name + " " + qtyText(w.hours100) + "時間"; }).join("、"),
-      "作業の記録": r.notes.join("、"), "有効期限": kind === "estimate" ? "発行から" + e.valid_days + "日" : ""
+      "作業の記録": r.notes.join("、"), "有効期限": kind === "estimate" ? "発行から" + e.valid_days + "日" : "",
+      "支払期限": kind === "invoice" && iv.due_date ? dateJa(iv.due_date) : "", "支払条件": kind === "invoice" ? (iv.pay_terms_label || "") : ""
     };
     // 0.7.0: 見積内訳書の5項目(Excel のひな形の {{労務費}} など・紙の用紙)。書いていない項目は空、0円・計上不可を選んだ時はその書き方
     FIVE_ITEMS.forEach(function (k) {
@@ -428,7 +494,7 @@
   }
   function serializePaper(p) { return JSON.stringify(normalizePaper(p)); }
   function FIELD_KEYS_ALL() {
-    return ["書類名", "現場名", "日付", "天気", "お客様", "自分の名前", "登録番号", "住所", "電話", "振込先", "備考", "合計", "10%対象", "消費税10%", "8%対象", "消費税8%", "請求金額", "軽減の注記", "作業した人", "作業の記録", "有効期限"].concat(FIVE_ITEMS, PAPER_ITEM_KEYS);
+    return ["書類名", "現場名", "日付", "天気", "お客様", "自分の名前", "登録番号", "住所", "電話", "振込先", "備考", "合計", "10%対象", "消費税10%", "8%対象", "消費税8%", "税込合計", "既入金", "請求金額", "軽減の注記", "作業した人", "作業の記録", "有効期限", "支払期限", "支払条件"].concat(FIVE_ITEMS, PAPER_ITEM_KEYS);
   }
   function yenText(v) { return typeof v === "number" ? v.toLocaleString("ja-JP") : String(v == null ? "" : v); }
   // 印字する文字と位置(mm・ずれの補正込み)。品目の列は「行の間隔」ずつ下へ、決めた行数まで
@@ -446,7 +512,7 @@
         var v = data.fields[f.key];
         if (v === "" || v == null) return;
         if (/8%/.test(f.key) && v === 0 && (data.rates || []).indexOf(8) < 0) return;   // 軽減税率の品目がない時は 8% の欄に 0 を印字しない
-        out.push({key: f.key, text: yenText(v), x: f.x + p.dx, y: f.y + p.dy, size: size, align: /^(合計|10%対象|消費税10%|8%対象|消費税8%|請求金額)$/.test(f.key) ? "right" : "left"});
+        out.push({key: f.key, text: yenText(v), x: f.x + p.dx, y: f.y + p.dy, size: size, align: /^(合計|10%対象|消費税10%|8%対象|消費税8%|税込合計|既入金|請求金額)$/.test(f.key) ? "right" : "left"});
       }
     });
     if (n > p.rows && p.fields.some(function (f) { return PAPER_ITEM_KEYS.indexOf(f.key) >= 0; })) warn.push("品目が " + n + " 件ありますが、用紙の品目の行は " + p.rows + " 行です。" + (n - p.rows) + " 件は印字されません(行数を増やすか、別の紙にしてください)。");
@@ -454,7 +520,7 @@
   }
 
   var api = {VERSION: VERSION, MAX_ITEMS: MAX_ITEMS, parseLine: parseLine, parseMemo: parseMemo, parseQty: parseQty, parseYen: parseYen, qtyText: qtyText,
-    lineAmount: lineAmount, PCT_BASES: PCT_BASES, CATEGORIES: CATEGORIES, FIVE_ITEMS: FIVE_ITEMS, FIVE_MODES: FIVE_MODES, breakdown: breakdown, breakdownText: breakdownText, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
+    lineAmount: lineAmount, PCT_BASES: PCT_BASES, CATEGORIES: CATEGORIES, FIVE_ITEMS: FIVE_ITEMS, FIVE_MODES: FIVE_MODES, breakdown: breakdown, breakdownText: breakdownText, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, parseTerms: parseTerms, termsLabel: termsLabel, dueDate: dueDate, TERMS: TERMS, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
     COLUMNS: COLUMNS, COLUMNS_REQUIRED: COLUMNS_REQUIRED, defaultSettings: defaultSettings, normalizeSettings: normalizeSettings, migrateCompany: migrateCompany, exportSettings: exportSettings, importSettings: importSettings,
     KIND_TITLE: KIND_TITLE, docData: docData, dateJa: dateJa, PAPERS: PAPERS, PAPER_ITEM_KEYS: PAPER_ITEM_KEYS, PAPER_FIELD_KEYS: FIELD_KEYS_ALL(), defaultPaper: defaultPaper, normalizePaper: normalizePaper, serializePaper: serializePaper, paperTexts: paperTexts};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Genba = api;
