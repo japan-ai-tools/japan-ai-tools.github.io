@@ -359,7 +359,7 @@ t("0.6.0 自社の設定: 書き出しの形と読み込み", () => {
   assert.deepEqual(Object.keys(o), ["app", "type", "format", "version", "exported_at", "settings", "paper"]);
   assert.equal(o.app, "genba-shorui"); assert.equal(o.type, "settings"); assert.equal(o.format, 1); assert.equal(o.version, G.VERSION);
   assert.equal(o.exported_at, "2026-11-23T00:00:00.000Z");
-  assert.deepEqual(Object.keys(o.settings).sort(), ["accent", "address", "bank", "columns", "footer", "logo", "name", "phone", "regno", "seal"]);
+  assert.deepEqual(Object.keys(o.settings).sort(), ["accent", "address", "bank", "columns", "footer", "logo", "name", "pay_terms", "phone", "regno", "seal"]);
   assert.equal(o.settings.accent, "#aa3300");
   assert.deepEqual(o.settings.columns, ["金額", "品名", "数量", "税率"]);                // 外せない列は足す
   assert.equal(o.paper.paper, "B5");
@@ -476,6 +476,79 @@ t("0.9.0 値引きは同じ税率の合計から引き、税は値引き後に1�
   assert.equal(big.items.length, 2);
   assert.ok(big.notes.some((x) => x.includes("値引き 5,000円") && x.includes("より大きい")));
   assert.equal(G.parseMemo("値引き 100円 ※\n弁当 1個 @500").items.length, 1);                         // 8%の品目がない値引きは引かない
-  assert.equal(G.VERSION, "0.9.0");
+});
+t("0.10.0 着手金・前受金などの受け取り済みの行は品目にしない(請求に足されない)・書き方いろいろ・読めない行は記録へ", () => {
+  const paid = (l) => G.parseLine(l).paid;
+  assert.deepEqual(paid("着手金 1式 100000円"), { description: "着手金", amount: 100000 });   // 前の版はこれが品目として請求に足されていた
+  assert.equal(G.parseLine("着手金 1式 100000円").item, undefined);
+  assert.deepEqual(paid("着手金 10万円 受領済み"), { description: "着手金", amount: 100000 });
+  assert.deepEqual(paid("着手金 10万円(受領済み)"), { description: "着手金", amount: 100000 });
+  assert.deepEqual(paid("前受金 50,000円"), { description: "前受金", amount: 50000 });
+  assert.deepEqual(paid("前払い金 2万円 入金済み"), { description: "前払い金", amount: 20000 });
+  assert.deepEqual(paid("内金 30000"), { description: "内金", amount: 30000 });
+  assert.deepEqual(paid("既入金 ▲20,000円"), { description: "既入金", amount: 20000 });
+  for (const l of ["着手金", "着手金 11/20 10万円", "前受金 0円", "内金 一部"]) assert.ok(G.parseLine(l).note, l);   // 金額が1つに決まらない行は作業の記録へ
+  assert.equal(G.parseLine("室内金物 3個 @500").item.unit_price, 500);                  // 「内金」を含むが品目のまま
+  assert.equal(G.parseLine("手前金具 2個 @300").item.unit_price, 300);
+  const m = G.parseMemo("クロス張替え 10㎡ @1200\n着手金 5,000円\n雨で午後中止");
+  assert.equal(m.items.length, 1); assert.deepEqual(m.payments, [{ description: "着手金", amount: 5000 }]); assert.deepEqual(m.notes, ["雨で午後中止"]);
+  const sp = G.parseMemo(G.fromSpeech("クロス張り替え10平米単価1200円次着手金5000円"));
+  assert.equal(sp.items.length, 1); assert.equal(sp.payments[0].amount, 5000);
+});
+
+t("0.10.0 請求書は税込の合計から受け取り済みを引く・消費税は変えない・見積は変えずに知らせる・合計より大きい時は引かない", () => {
+  const out = G.fromMemo({ site: "s", date: "2026-12-08", memo: "クロス張替え 20㎡ @1200\n解体 1式 3万円\n弁当 2個 @500 ※\n着手金 1式 20000円\n内金 5000円 受領済" }, ISSUER, { buyer: "佐藤 様" });
+  const e = out.estimate, iv = out.invoice;
+  assert.deepEqual(e.totals.map((x) => [x.rate, x.amount, x.tax]), [[10, 54000, 5400], [8, 1000, 80]]);   // 受け取り済みは税の計算に入れない
+  assert.equal(iv.grand_total, 60480);
+  assert.equal(iv.paid_total, 25000); assert.equal(iv.balance_due, 35480); assert.deepEqual(iv.payment_notes, []);
+  assert.ok(e.notices.some((n) => n.code === "I_PAYMENT_ON_INVOICE" && n.message_ja.includes("着手金 20,000円")));
+  assert.equal(out.report.payments.length, 2);
+  assert.equal(iv.check.ok, true);
+  assert.ok(!iv.invoice.items.some((it) => /着手金|内金/.test(it.description)));
+  const inv = G.docData(out, {}, "invoice"), est = G.docData(out, {}, "estimate");
+  assert.deepEqual([inv.fields.税込合計, inv.fields.既入金, inv.fields.請求金額], [60480, 25000, 35480]);
+  assert.deepEqual([est.fields.税込合計, est.fields.既入金, est.fields.請求金額], [60480, "", 60480]);   // 見積は全額のまま
+  assert.ok(G.PAPER_FIELD_KEYS.includes("既入金") && G.PAPER_FIELD_KEYS.includes("税込合計"));
+  const big = G.fromMemo({ site: "s", date: "2026-12-08", memo: "クロス 1㎡ @1000\n着手金 10万円" }, ISSUER, {});
+  assert.equal(big.invoice.paid_total, 0); assert.equal(big.invoice.balance_due, 1100);
+  assert.ok(big.invoice.payment_notes[0].includes("より大きい"));
+  const none = G.fromMemo({ site: "s", date: "2026-12-08", memo: "クロス 1㎡ @1000" }, ISSUER, {});
+  assert.equal(none.invoice.balance_due, none.invoice.grand_total); assert.equal(G.docData(none, {}, "invoice").fields.既入金, "");
+});
+t("0.11.0 お支払いの条件からお支払期限を暦で出す(月末・うるう年・年をまたぐ・日数)", () => {
+  assert.equal(G.dueDate("2026-12-08", "eom:1"), "2027-01-31");
+  assert.equal(G.dueDate("2027-01-15", "eom:1"), "2027-02-28");
+  assert.equal(G.dueDate("2027-12-31", "eom:2"), "2028-02-29");
+  assert.equal(G.dueDate("2026-11-30", "eom:0"), "2026-11-30");
+  assert.equal(G.dueDate("2026-12-08", "nm:10"), "2027-01-10");
+  assert.equal(G.dueDate("2026-12-20", "days:14"), "2027-01-03");
+  assert.equal(G.dueDate("2027-02-20", "days:10"), "2027-03-02");
+  assert.equal(G.termsLabel("eom:1"), "月末締め翌月末払い"); assert.equal(G.termsLabel("days:30"), "請求日から30日以内");
+  ["", "eom:3", "nm:0", "nm:31", "days:0", "days:121", "x:1", "eom:1;", null, undefined].forEach((r) => { assert.equal(G.parseTerms(r), null); assert.equal(G.dueDate("2026-12-08", r), ""); });
+  assert.equal(G.dueDate("2026-13-01", "eom:1"), "");
+  G.TERMS.forEach((r) => assert.ok(r === "" || G.parseTerms(r)));
+});
+t("0.11.0 請求書にお支払期限・設定に保存・書き出し・差し込み(見積・日報には入れない)", () => {
+  const memo = { site: "s", date: "2026-12-08", memo: "クロス張替え 20㎡ @1200\n着手金 5000円" };
+  const out = G.fromMemo(memo, ISSUER, { buyer: "佐藤", pay_terms: "eom:1" });
+  assert.equal(out.invoice.due_date, "2027-01-31"); assert.equal(out.invoice.pay_terms_label, "月末締め翌月末払い");
+  assert.equal(out.invoice.check.ok, true); assert.equal(out.invoice.balance_due, 21400);
+  const f = G.docData(out, {}, "invoice").fields;
+  assert.equal(f.支払期限, "2027年1月31日"); assert.equal(f.支払条件, "月末締め翌月末払い");
+  assert.equal(G.docData(out, {}, "estimate").fields.支払期限, ""); assert.equal(G.docData(out, {}, "report").fields.支払条件, "");
+  const none = G.fromMemo(memo, ISSUER, { pay_terms: "bad" });
+  assert.equal(none.invoice.due_date, ""); assert.equal(G.docData(none, {}, "invoice").fields.支払期限, "");
+  assert.equal(G.normalizeSettings({ pay_terms: "nm:25" }).pay_terms, "nm:25");
+  assert.equal(G.normalizeSettings({ pay_terms: "nm:99" }).pay_terms, "");
+  assert.equal(G.defaultSettings().pay_terms, "");
+  assert.equal(G.importSettings(G.exportSettings({ pay_terms: "days:30" }, null)).settings.pay_terms, "days:30");
+  assert.ok(G.PAPER_FIELD_KEYS.includes("支払期限") && G.PAPER_FIELD_KEYS.includes("支払条件"));
+  assert.equal(G.VERSION, "0.11.0");
+});
+t("0.11.0 書類の差し込みの名前はすべて Excel のひな形の「知っている名前」にある(前の版は {{税込合計}} などを知らない名前と表示していた)", () => {
+  const X = require("../xlsx_fill.js");
+  const out = G.fromMemo({ site: "s", date: "2026-12-08", memo: "クロス 1㎡ @1000" }, ISSUER, {});
+  Object.keys(G.docData(out, {}, "invoice").fields).forEach((k) => assert.ok(X.FIELD_KEYS.includes(k), k));
 });
 console.log(`genba tests ok: ${n}`);
