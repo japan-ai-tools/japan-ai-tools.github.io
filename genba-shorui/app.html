@@ -88,6 +88,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
 
 <div id="docs"></div>
 
+<div id="due-alert" class="noprint small" aria-live="polite"></div>
 <details class="panel noprint" id="settings-box">
 <summary>自社の設定(住所・電話・振込先・ロゴ・印影・色)</summary>
 <p class="small">一度入れると3つの書類に毎回入ります。屋号・名前と登録番号は「2. 請求先と自分」の欄のものを使い、ここに一緒に保存します。保存はこの端末のブラウザの中だけです(どこにも送りません)。別の端末へ移すときは「設定を書き出す」でできたファイルを、移す先で「設定を読み込む」で選んでください。</p>
@@ -98,6 +99,14 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
 <label title="見積書・請求書・領収書の上に「請求書番号 2026-12-001」のように入ります。同じ現場の下書きで作り直しても番号は変わらず、「入力を消す」で次の番号へ進みます">書類番号(見積書・請求書・領収書) <select id="set-docno"><option value="">付けない</option><option value="ym">年月ごとに付ける(2026-12-001)</option><option value="y">年ごとに付ける(2026-0001)</option></select></label>
 <div class="row3" id="docno-next-box"><label>続きから始める書類 <select id="docno-kind"><option value="invoice">請求書</option><option value="estimate">見積書</option><option value="receipt">領収書</option></select></label><label>次の番号 <input id="docno-next" type="number" min="1" max="99999" inputmode="numeric" placeholder="例: 125"></label><label>&nbsp;<button class="sub" id="docno-set" type="button">この番号から付ける</button></label></div>
 <p class="small" id="docno-msg"></p>
+<div id="ledger-box"><p class="small" id="ledger-sum">書類の台帳: まだありません(書類番号を付けて書類を作ると、1行ずつ残ります)</p>
+<div id="ledger-due" class="small" aria-live="polite"></div>
+<div class="row3" id="ledger-paid-box"><label>入金のあった請求書 <select id="ledger-inv"><option value="">(請求書がありません)</option></select></label><label>入金した日 <input id="ledger-paid" type="date"></label><label>&nbsp;<button class="sub" id="ledger-paid-set" type="button">入金日を付ける</button></label></div>
+<p class="small">通帳で入金を確かめたら、その請求書に入金日を付けてください。付けていない請求書のうち、お支払期限を過ぎたものを上に出します(入金したかは、このアプリは判断しません)。日付を空にして押すと入金日を外せます。</p>
+<div class="row3"><label>いつから <input id="ledger-from" type="date"></label><label>いつまで <input id="ledger-to" type="date"></label><label>&nbsp;<button class="sub" id="ledger-csv" type="button">台帳を CSV で書き出す</button></label></div>
+<p style="margin:4px 0"><button class="sub" id="ledger-clear" type="button">台帳を空にする</button></p>
+<p class="small">番号を付けた見積書・請求書・領収書を作るたびに、この端末の中の台帳に残ります(同じ番号で作り直すと上書き)。Excel で開ける CSV にして、入金の照らし合わせや控えに使えます。入金済みかは判断しません(通帳と合わせてください)。外には送りません。</p>
+<p class="small" id="ledger-msg"></p></div>
 <label>書類の下に入れる一言 <textarea id="set-footer" style="min-height:3em" placeholder="例: いつもありがとうございます。お支払いは月末締め翌月末払いでお願いします。"></textarea></label>
 <div class="imgpick"><span>ロゴ</span><img id="set-logo-view" alt="ロゴ" hidden><label class="filebtn">画像を選ぶ<input id="set-logo" class="vh" type="file" accept="image/*"></label><button class="sub" id="set-logo-clear" type="button">消す</button></div>
 <div class="imgpick"><span>印影</span><img id="set-seal-view" alt="印影" hidden><label class="filebtn">画像を選ぶ<input id="set-seal" class="vh" type="file" accept="image/*"></label><button class="sub" id="set-seal-clear" type="button">消す</button></div>
@@ -157,7 +166,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
   "use strict";
   var G = window.Genba, J = window.JPInvoice, X = window.XlsxFill, KEY = "genba-shorui:draft:v1", photos = [];
   // 0.6.0: 自社の設定・Excel のひな形・紙の用紙の配置。保存はこの端末のブラウザの中だけ(保存できない端末でも動く)
-  var SKEY = "genba-shorui:settings:v1", PKEY = "genba-shorui:paper:v1", TKEY = "genba-shorui:template:v1", NKEY = "genba-shorui:docno:v1";
+  var SKEY = "genba-shorui:settings:v1", PKEY = "genba-shorui:paper:v1", TKEY = "genba-shorui:template:v1", NKEY = "genba-shorui:docno:v1", LKEY = "genba-shorui:ledger:v1";
   // 0.13.0 書類番号: 使った番号の数と、いまの下書きに付いた番号(端末の中だけ)
   function docNoState() { return G.normalizeDocNoState(readStore(NKEY)); }
   var settings = G.defaultSettings(), paper = G.defaultPaper(), tpl = null, lastOut = null, paperImg = "", paperSel = -1;
@@ -298,7 +307,58 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
     var res = G.assignDocNos(docNoState(), settings.doc_no, {estimate: out.estimate.date || d, invoice: d, receipt: rc ? rc.date : ""});
     writeStore(NKEY, JSON.stringify(res.state));
     out.doc_nos = res.numbers; out.doc_no_notes = res.notes;
+    // 0.14.0 番号を付けた書類を台帳に残す(同じ番号は上書き)
+    var rows = G.ledgerRowsFrom(out, res.numbers);
+    if (rows.length) {
+      var lg = G.ledgerAdd(readStore(LKEY), rows, nowText());
+      if (!writeStore(LKEY, JSON.stringify(lg.ledger))) lg.notes.push("この端末では書類の台帳を保存できませんでした。");
+      out.doc_no_notes = out.doc_no_notes.concat(lg.notes);
+    }
+    showLedger();
   }
+  function nowText() { var d = new Date(), p = function (v) { return String(v).padStart(2, "0"); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
+  function todayText() { return nowText().slice(0, 10); }
+  function yen(v) { return v.toLocaleString("ja-JP") + "円"; }
+  function showLedger() {
+    var raw = readStore(LKEY), s = G.ledgerSummary(raw);
+    $("ledger-sum").textContent = s.count ? "書類の台帳: " + s.count + " 件(見積書 " + s.estimate + "・請求書 " + s.invoice + "・領収書 " + s.receipt + ")/請求書の金額の合計 " + yen(s.invoiced) + "/入金日の無い請求書 " + s.unpaid + " 件 " + yen(s.unpaid_total) : "書類の台帳: まだありません(書類番号を付けて書類を作ると、1行ずつ残ります)";
+    // 0.15.0 期限を過ぎた未入金(使う人が入金日を付けていない請求書)を上に出す
+    var d = G.ledgerDues(raw, todayText()), h = "";
+    var line = function (o, tail) { return "<li>" + esc(o.no) + " " + esc(o.buyer || "(お客様なし)") + (o.site ? "・" + esc(o.site) : "") + " " + esc(yen(o.amount)) + tail + "</li>"; };
+    if (d.overdue.length) h += "<div class='box ng'><b>お支払期限を過ぎて入金日の無い請求書 " + d.overdue.length + " 件 " + esc(yen(d.overdue_total)) + "</b><ul>" + d.overdue.map(function (o) { return line(o, "(期限 " + esc(o.due) + "・" + o.days + " 日過ぎ)"); }).join("") + "</ul></div>";
+    if (d.open.length) h += "<p>期限前で入金日の無い請求書 " + d.open.length + " 件 " + esc(yen(d.open_total)) + "(いちばん近い期限 " + esc(d.open[0].due) + ")</p>";
+    if (d.nodue.length) h += "<p>お支払期限の無い請求書で入金日の無いもの " + d.nodue.length + " 件 " + esc(yen(d.nodue_total)) + "</p>";
+    $("ledger-due").innerHTML = h;
+    $("due-alert").innerHTML = d.overdue.length ? "<div class='box ng'>お支払期限を過ぎて入金日の無い請求書が " + d.overdue.length + " 件(合計 " + esc(yen(d.overdue_total)) + ")あります。「自社の設定」の書類の台帳で確かめ、入金があれば入金日を付けてください。</div>" : "";
+    if (!$("ledger-paid").value) $("ledger-paid").value = todayText();
+    var lg = G.normalizeLedger(raw), sel = $("ledger-inv"), keep = sel.value, opts = "";
+    var invs = lg.rows.filter(function (r) { return r.kind === "invoice"; }).sort(function (a, b) { return (a.paid_on ? 1 : 0) - (b.paid_on ? 1 : 0) || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0); });
+    invs.forEach(function (r) { opts += "<option value='" + esc(r.no) + "'>" + esc(r.no + " " + (r.buyer || "") + " " + yen(r.amount) + (r.paid_on ? "(入金日 " + r.paid_on + ")" : "(入金日なし)")) + "</option>"; });
+    sel.innerHTML = opts || "<option value=''>(請求書がありません)</option>";
+    if (keep && invs.some(function (r) { return r.no === keep; })) sel.value = keep;
+  }
+  $("ledger-paid-set").addEventListener("click", function () {
+    var no = $("ledger-inv").value;
+    if (!no) { $("ledger-msg").textContent = "入金日を付ける請求書がありません(書類番号を付けて請求書を作ってください)。"; return; }
+    try {
+      var r = G.ledgerSetPaid(readStore(LKEY), no, $("ledger-paid").value, todayText());
+      if (!writeStore(LKEY, JSON.stringify(r.ledger))) { $("ledger-msg").textContent = "この端末では書類の台帳を保存できませんでした。"; return; }
+      showLedger(); $("ledger-inv").value = no;
+      $("ledger-msg").textContent = (r.row.paid_on ? "請求書 " + no + " に入金日 " + r.row.paid_on + " を付けました。" : "請求書 " + no + " の入金日を外しました。") + (r.notes.length ? " " + r.notes.join(" ") : "");
+    } catch (e) { $("ledger-msg").textContent = e.message; }
+  });
+  $("ledger-csv").addEventListener("click", function () {
+    var from = $("ledger-from").value, to = $("ledger-to").value;
+    if (from && to && from > to) { $("ledger-msg").textContent = "「いつから」が「いつまで」より後になっています。"; return; }
+    var r = G.ledgerCsv(readStore(LKEY), {from: from, to: to});
+    if (!r.count) { $("ledger-msg").textContent = "書き出す書類がありません(期間を変えるか、書類番号を付けて書類を作ってください)。"; return; }
+    download(new Blob([r.csv], {type: "text/csv"}), "書類の台帳" + (from || to ? "_" + (from || "") + "_" + (to || "") : "") + ".csv");
+    $("ledger-msg").textContent = r.count + " 件を書き出しました。";
+  });
+  $("ledger-clear").addEventListener("click", function () {
+    if (!window.confirm("書類の台帳を空にします(使った番号は残るので、次の番号は続きから付きます)。先に CSV で書き出しましたか?")) return;
+    writeStore(LKEY, null); showLedger(); $("ledger-msg").textContent = "台帳を空にしました。";
+  });
   function docNoLine(kind, out) {
     var no = out.doc_nos && out.doc_nos[kind];
     return no ? "<p class='small docno'>" + esc({estimate: "見積番号", invoice: "請求書番号", receipt: "領収書番号"}[kind]) + " " + esc(no) + "</p>" : "";
@@ -442,9 +502,9 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
     if (!ok && !quiet) $("set-msg").innerHTML = box("warn", "この端末では設定を保存できませんでした(画像が大きすぎるか、保存が止められています)。いま開いている間は使えます。「設定を書き出す」でファイルに残せます。");
     else if (!quiet) $("set-msg").innerHTML = "";
     if (lastOut) {   // 0.11.0 お支払いの条件を変えたら、作った請求書のお支払期限も付け直す
-      applyDocNos(lastOut);   // 0.13.0 書類番号の付け方を変えた時も付け直す(同じ付け方なら番号は変わらない)
       var iv = lastOut.invoice; iv.pay_terms = G.parseTerms(settings.pay_terms) ? settings.pay_terms : "";
       iv.pay_terms_label = G.termsLabel(iv.pay_terms); iv.due_date = G.dueDate(iv.invoice.date, iv.pay_terms);
+      applyDocNos(lastOut);   // 0.13.0 書類番号の付け方を変えた時も付け直す(同じ付け方なら番号は変わらない)・0.14.0 台帳は新しい期限で残す
       render(lastOut);
     }
     return ok;
@@ -755,6 +815,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
   $("paper-box").addEventListener("toggle", function () { drawStage(); });
 
   loadSettings();
+  showLedger();   // 0.14.0
   loadPaper();
   loadTemplate();
 })();
