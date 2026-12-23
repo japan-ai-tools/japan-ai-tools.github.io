@@ -80,7 +80,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
 
 <h2>2. 請求先と自分</h2>
 <div class="row"><label>お客様(請求先) <input id="buyer" placeholder="例: 山田 太郎 様"></label><label>端数処理 <select id="rounding"><option value="floor">切捨て</option><option value="half_up">四捨五入</option><option value="ceil">切上げ</option></select></label><label title="公共工事の見積内訳書で、書いていない項目(労務費・材料費・法定福利費・安全衛生経費・建退共掛金)の書き方。出す先の決まりに合わせて選ぶ">内訳で書いていない項目 <select id="five_items"><option value="">出さない</option><option value="zero">0円と書く</option><option value="fuka">計上不可と書く</option></select></label></div>
-<div class="row"><label title="お金を受け取った日。空なら請求書の日付">領収書の日付(受け取った日) <input id="rc_date" type="date"></label><label title="空なら「現場名 工事代金として」">領収書の但し書き <input id="proviso" placeholder="例: 山田様邸 2階 内装工事代金として"></label></div>
+<div class="row"><label title="空のままでよい。入れると、支払いの条件が長い時の知らせをこの日から数えます(印刷はしません)">成果を渡した日(引渡し日・空のままでよい) <input id="delivered" type="date"></label><label title="お金を受け取った日。空なら請求書の日付">領収書の日付(受け取った日) <input id="rc_date" type="date"></label><label title="空なら「現場名 工事代金として」">領収書の但し書き <input id="proviso" placeholder="例: 山田様邸 2階 内装工事代金として"></label></div>
 <div class="row"><label>自分の屋号・名前 <input id="issuer"></label><label>登録番号(T+13桁) <input id="regno" placeholder="T0000000000000"></label></div>
 <p><button id="make">3つの書類を作る</button> <button class="sub" id="sample">見本を入れる</button> <button class="sub" id="clear">入力を消す</button></p>
 <div id="msg"></div>
@@ -99,6 +99,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
 <label title="請求書の日付から暦で数えます。土日祝の扱いは相手との約束で決めてください">お支払いの条件(請求書に「お支払期限」が入ります) <select id="set-terms"><option value="">入れない</option><option value="eom:1">月末締め翌月末払い</option><option value="eom:2">月末締め翌々月末払い</option><option value="eom:0">当月末払い</option><option value="nm:5">月末締め翌月5日払い</option><option value="nm:10">月末締め翌月10日払い</option><option value="nm:15">月末締め翌月15日払い</option><option value="nm:20">月末締め翌月20日払い</option><option value="nm:25">月末締め翌月25日払い</option><option value="days:7">請求日から7日以内</option><option value="days:10">請求日から10日以内</option><option value="days:14">請求日から14日以内</option><option value="days:30">請求日から30日以内</option><option value="days:45">請求日から45日以内</option><option value="days:60">請求日から60日以内</option></select></label>
 <label title="取消の届出をした・登録が失効する時だけ入れます。その日以後の取引の請求書には登録番号を書きません(個人事業者は多くが 1月1日)">自分の登録が終わる日(取消の届出をした人だけ・空のままでよい) <input id="set-regend" type="date"></label>
 <label title="見積書・請求書・領収書の上に「請求書番号 2026-12-001」のように入ります。同じ現場の下書きで作り直しても番号は変わらず、「入力を消す」で次の番号へ進みます">書類番号(見積書・請求書・領収書) <select id="set-docno"><option value="">付けない</option><option value="ym">年月ごとに付ける(2026-12-001)</option><option value="y">年ごとに付ける(2026-0001)</option></select></label>
+<label title="書き損じの印を付けた番号から作り直した書類だけに入ります。前の書類をお客様に渡していない時は「入れない」のままで構いません">作り直した書類の印刷に「(2026-12-001 の差し替え)」と小さく入れる <select id="set-redomark"><option value="">入れない</option><option value="on">入れる</option></select></label>
 <div class="row3" id="docno-next-box"><label>続きから始める書類 <select id="docno-kind"><option value="invoice">請求書</option><option value="estimate">見積書</option><option value="receipt">領収書</option></select></label><label>次の番号 <input id="docno-next" type="number" min="1" max="99999" inputmode="numeric" placeholder="例: 125"></label><label>&nbsp;<button class="sub" id="docno-set" type="button">この番号から付ける</button></label></div>
 <p class="small" id="docno-msg"></p>
 <div id="ledger-box"><p class="small" id="ledger-sum">書類の台帳: まだありません(書類番号を付けて書類を作ると、1行ずつ残ります)</p>
@@ -187,7 +188,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
   function readStore(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function writeStore(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   var $ = function (id) { return document.getElementById(id); };
-  var F = ["site", "date", "weather", "workers", "memo", "buyer", "rounding", "five_items", "issuer", "regno", "rc_date", "proviso"];
+  var F = ["site", "date", "weather", "workers", "memo", "buyer", "rounding", "five_items", "issuer", "regno", "rc_date", "proviso", "delivered"];
   $("ver").textContent = G.VERSION;
   function yen(n) { return n.toLocaleString("ja-JP") + "円"; }
   function esc(s) { return J.esc(s); }
@@ -313,7 +314,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
     $("msg").innerHTML = "";
     try {
       var out = G.fromMemo({site: $("site").value, date: $("date").value, weather: $("weather").value, memo: $("memo").value, workers: workers(), photos: photos.map(function (p) { return p.name; })},
-        {name: $("issuer").value, registration_number: $("regno").value}, {buyer: $("buyer").value, rounding: $("rounding").value, five_items: $("five_items").value, pay_terms: settings.pay_terms, reg_end: settings.reg_end, receipt_date: $("rc_date").value, proviso: $("proviso").value});
+        {name: $("issuer").value, registration_number: $("regno").value}, {buyer: $("buyer").value, rounding: $("rounding").value, five_items: $("five_items").value, pay_terms: settings.pay_terms, reg_end: settings.reg_end, receipt_date: $("rc_date").value, proviso: $("proviso").value, delivered: $("delivered").value});
       lastOut = out;
       applyDocNos(out);
       render(out);
@@ -337,6 +338,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
       if (!writeStore(LKEY, JSON.stringify(lg.ledger))) lg.notes.push("この端末では書類の台帳を保存できませんでした。");
       out.doc_no_notes = out.doc_no_notes.concat(lg.notes);
     }
+    out.doc_redo_marks = G.redoMarks(readStore(LKEY), res.numbers, settings.redo_mark);   // 0.28.0 作り直した書類に「…の差し替え」(設定で選んだ時だけ)
     showLedger();
   }
   function nowText() { var d = new Date(), p = function (v) { return String(v).padStart(2, "0"); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
@@ -474,7 +476,8 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
   });
   function docNoLine(kind, out) {
     var no = out.doc_nos && out.doc_nos[kind];
-    return no ? "<p class='small docno'>" + esc({estimate: "見積番号", invoice: "請求書番号", receipt: "領収書番号"}[kind]) + " " + esc(no) + "</p>" : "";
+    var mark = out.doc_redo_marks && out.doc_redo_marks[kind] ? " <span class='redo-mark'>" + esc(out.doc_redo_marks[kind]) + "</span>" : "";   // 0.28.0
+    return no ? "<p class='small docno'>" + esc({estimate: "見積番号", invoice: "請求書番号", receipt: "領収書番号"}[kind]) + " " + esc(no) + mark + "</p>" : "";
   }
   $("make").addEventListener("click", make);
   // 0.5.0: 話した文(1続き)を「1行に1つ」に分ける。読めた品目の数を知らせる
@@ -603,7 +606,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
-  var SF = {address: "set-address", phone: "set-phone", bank: "set-bank", pay_terms: "set-terms", reg_end: "set-regend", doc_no: "set-docno", footer: "set-footer", accent: "set-accent"};
+  var SF = {address: "set-address", phone: "set-phone", bank: "set-bank", pay_terms: "set-terms", reg_end: "set-regend", doc_no: "set-docno", redo_mark: "set-redomark", footer: "set-footer", accent: "set-accent"};
   function showSettings() {
     Object.keys(SF).forEach(function (k) { $(SF[k]).value = settings[k]; });
     [["logo", "set-logo-view"], ["seal", "set-seal-view"]].forEach(function (p) { var v = $(p[1]); v.hidden = !settings[p[0]]; if (settings[p[0]]) v.src = settings[p[0]]; else v.removeAttribute && v.removeAttribute("src"); });
@@ -620,7 +623,7 @@ body.p-paper #paper-print{display:block;position:relative;overflow:hidden;color:
     if (lastOut && prevRegEnd !== settings.reg_end) { make(); return ok; }   // 0.25.0 登録が終わる日を変えたら、作った書類を作り直す(同じ下書きなら番号は同じ)
     if (lastOut) {   // 0.11.0 お支払いの条件を変えたら、作った請求書のお支払期限も付け直す
       var iv = lastOut.invoice; iv.pay_terms = G.parseTerms(settings.pay_terms) ? settings.pay_terms : "";
-      iv.pay_terms_label = G.termsLabel(iv.pay_terms); iv.due_date = G.dueDate(iv.invoice.date, iv.pay_terms); iv.pay_terms_notes = G.payTermsNotes(iv.pay_terms, iv.invoice.date);   // 0.27.0
+      iv.pay_terms_label = G.termsLabel(iv.pay_terms); iv.due_date = G.dueDate(iv.invoice.date, iv.pay_terms); iv.pay_terms_notes = G.payTermsNotes(iv.pay_terms, iv.invoice.date, iv.delivered);   // 0.27.0・0.29.0 成果を渡した日から
       applyDocNos(lastOut);   // 0.13.0 書類番号の付け方を変えた時も付け直す(同じ付け方なら番号は変わらない)・0.14.0 台帳は新しい期限で残す
       render(lastOut);
     }
