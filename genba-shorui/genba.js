@@ -2,7 +2,7 @@
    通信しない・標準の部品だけ。請求書の検査は jp-invoice-check と同じ決まり(JPInvoice)を使う。MIT・nexus-tools */
 (function (root) {
   "use strict";
-  var VERSION = "0.27.0";
+  var VERSION = "0.29.0";
   var MAX_ITEMS = 300;              // 1つの書類の品目の上限(大きすぎる入力で固まらないため)
   var MAX_YEN = 100000000000;       // 1行の金額の上限 1,000億円(打ち間違いを止める)
   var J = root.JPInvoice || (typeof require === "function" ? require("./jpinvoice_core.js") : null);
@@ -292,9 +292,25 @@
   // 従業員のいない受託者への報酬を「給付を受け取った日から60日以内」に払う期日を決めさせる。毎月の締めは「2か月以内」として運用される
   // (月末締め翌月末払いは可)。なので知らせるのは「月末締め翌々月末」と「請求日から61日以上」だけ。請求書の中身・期限は変えない
   var LONG_TERMS_DAYS = 60;
-  function payTermsNotes(rule, date) {
+  // 0.29.0 成果を渡した日(引渡し日)から数えた目安の日。毎月の締め(eom・nm)は「受け取った日から2か月」と60日の遅い方、日数の条件(days)は60日
+  function deliveryLimit(delivered, t) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(delivered)), y = +m[1], mo = +m[2] - 1, d = +m[3];
+    var d60 = ymd(y, mo, d + LONG_TERMS_DAYS);
+    if (t.kind === "days") return d60;
+    var last = new Date(Date.UTC(y, mo + 3, 0)).getUTCDate(), two = ymd(y, mo + 2, Math.min(d, last));   // 2か月後の同じ日(無ければその月の末日)
+    return two > d60 ? two : d60;
+  }
+  function daysBetween(a, b) { return Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000); }
+  function payTermsNotes(rule, date, delivered) {
     var t = parseTerms(rule), due = dueDate(date, rule);
     if (!t || !due) return [];
+    if (isRealDate(delivered)) {   // 0.29.0 成果を渡した日が入っている時は、その日から数える(翌月末払いでも、前の月に渡した仕事の請求が遅れた時に知らせる)
+      var lim = deliveryLimit(delivered, t);
+      if (due <= lim) return [];
+      return ["成果を渡した日(" + delivered + ")から、お支払期限(" + due + "・" + termsLabel(rule) + ")まで " + daysBetween(delivered, due) + " 日です。成果を渡した日から数えた目安(" + lim + ")より後になっています。",
+        "従業員を使う発注者から、従業員のいない一人親方などへの仕事の発注では、発注者が、仕事の成果を受け取った日から60日以内(毎月の締めなら2か月以内)に払う期日を決める決まりがあります(フリーランス・事業者間取引適正化等法 第4条)。",
+        "相手と自分がこの決まりに当たるか・この条件でよいかは、このページでは判断しません。請求書はこの条件のまま作っています。迷う時は、相手と条件を確かめるか、「フリーランス・トラブル110番」などの相談窓口へ。"];
+    }
     var long = (t.kind === "eom" && t.n >= 2) || (t.kind === "days" && t.n > LONG_TERMS_DAYS);
     if (!long) return [];
     var days = Math.round((Date.parse(due + "T00:00:00Z") - Date.parse(String(date) + "T00:00:00Z")) / 86400000);
@@ -334,7 +350,7 @@
     // 0.11.0 お支払期限(自社の設定の支払いの条件から)。決まりが無い・読めない時は出さない
     var terms = parseTerms(opts.pay_terms) ? String(opts.pay_terms).trim() : "";
     return {kind: "invoice", site: estimate.site, invoice: inv, check: check, grand_total: total, paid: paid, paid_total: paidTotal, balance_due: total - paidTotal, payment_notes: payNotes,
-      pay_terms: terms, pay_terms_label: termsLabel(terms), due_date: dueDate(inv.date, terms), pay_terms_notes: payTermsNotes(terms, inv.date), registration: reg};
+      pay_terms: terms, pay_terms_label: termsLabel(terms), due_date: dueDate(inv.date, terms), delivered: isRealDate(opts.delivered) ? String(opts.delivered) : "", pay_terms_notes: payTermsNotes(terms, inv.date, opts.delivered), registration: reg};
   }
   // 0.25.0 登録が終わる日と取引日を比べる。end が無い・暦に無い日・登録番号が無い時は何もしない(判断しない)
   var REG_SOON_DAYS = 31;
@@ -478,7 +494,7 @@
   var MAX_IMAGE = 1500000;                                       // 画像1つ(data URL)約1.5MB まで
   var SETTINGS_LIMITS = {name: 100, regno: 20, address: 200, phone: 40, bank: 300, footer: 500};
   function defaultSettings() {
-    return {name: "", regno: "", reg_end: "", address: "", phone: "", bank: "", footer: "", pay_terms: "", doc_no: "", logo: "", seal: "", accent: DEFAULT_ACCENT, columns: COLUMNS.slice()};
+    return {name: "", regno: "", reg_end: "", address: "", phone: "", bank: "", footer: "", pay_terms: "", doc_no: "", redo_mark: "", logo: "", seal: "", accent: DEFAULT_ACCENT, columns: COLUMNS.slice()};
   }
   function cleanImage(v) {
     v = String(v == null ? "" : v);
@@ -493,6 +509,7 @@
     s.logo = cleanImage(raw.logo); s.seal = cleanImage(raw.seal);
     if (parseTerms(raw.pay_terms)) s.pay_terms = String(raw.pay_terms).trim();   // 0.11.0 読めない決まりは「なし」
     if (isDocNoMode(raw.doc_no)) s.doc_no = String(raw.doc_no);
+    if (raw.redo_mark === "on") s.redo_mark = "on";   // 0.28.0 作り直した書類に「…の差し替え」を印刷するか(初めは入れない)
     if (raw.reg_end != null && isRealDate(nfkc(raw.reg_end).trim())) s.reg_end = nfkc(raw.reg_end).trim();   // 0.25.0 暦に無い日は「なし」       // 0.13.0 読めない付け方は「付けない」
     if (/^#[0-9a-fA-F]{6}$/.test(String(raw.accent || ""))) s.accent = String(raw.accent).toLowerCase();
     if (Array.isArray(raw.columns)) {
@@ -550,7 +567,8 @@
       "支払期限": kind === "invoice" && iv.due_date ? dateJa(iv.due_date) : "", "支払条件": kind === "invoice" ? (iv.pay_terms_label || "") : "",
       "領収金額": kind === "receipt" && rc ? rc.amount : "", "但し書き": kind === "receipt" && rc ? "但し " + rc.proviso : "",
       "印紙税": kind === "receipt" && rc && rc.stamp.needed && rc.stamp.known ? rc.stamp.amount : "",
-      "書類番号": DOCNO_KINDS.indexOf(kind) >= 0 && out.doc_nos && out.doc_nos[kind] ? String(out.doc_nos[kind]) : ""
+      "書類番号": DOCNO_KINDS.indexOf(kind) >= 0 && out.doc_nos && out.doc_nos[kind] ? String(out.doc_nos[kind]) : "",
+      "差し替え": DOCNO_KINDS.indexOf(kind) >= 0 && out.doc_redo_marks && out.doc_redo_marks[kind] ? String(out.doc_redo_marks[kind]) : ""   // 0.28.0
     };
     // 0.12.0: 全額を受け取っていない領収書には税率ごとの欄を入れない(分けられないため)
     if (kind === "receipt" && rc && !rc.by_rate.length) ["10%対象", "消費税10%", "8%対象", "消費税8%"].forEach(function (k) { fields[k] = ""; });
@@ -711,6 +729,20 @@
     return m;
   }
   // 台帳に足す(同じ書類・同じ番号は上書き)。多すぎる時は古い行から外し、知らせる
+  // 0.28.0 作り直した書類の印刷に「(2026-12-001 の差し替え)」と小さく入れる(自社の設定で「入れる」を選んだ時だけ)。
+  // numbers = {invoice: "2026-12-002", ...}。台帳のその番号の行に作り直す前の番号があり、前の番号の行が台帳にあって書き損じの印が付いている時だけ。
+  // 前の番号の印を外した時・前の行が無い時・作り直しでない書類には入れない(古い書類が生きているのに「差し替え」と書かないため)。金額・番号は変えない
+  function redoMarks(ledger, numbers, mode) {
+    var marks = {};
+    if (mode !== "on" || !numbers) return marks;
+    var lg = normalizeLedger(ledger), by = {};
+    lg.rows.forEach(function (r) { by[r.kind + " " + r.no] = r; });
+    DOCNO_KINDS.forEach(function (k) {
+      var no = numbers[k], r = no ? by[k + " " + no] : null, orig = r && r.redo_of ? by[k + " " + r.redo_of] : null;
+      if (r && !r.voided && orig && orig.voided) marks[k] = "(" + orig.no + " の差し替え)";
+    });
+    return marks;
+  }
   function ledgerAdd(ledger, rows, made) {
     var lg = normalizeLedger(ledger), notes = [];
     (rows || []).forEach(function (r) {
@@ -1125,7 +1157,7 @@
   }
   function serializePaper(p) { return JSON.stringify(normalizePaper(p)); }
   function FIELD_KEYS_ALL() {
-    return ["書類名", "現場名", "日付", "天気", "お客様", "自分の名前", "登録番号", "住所", "電話", "振込先", "備考", "合計", "10%対象", "消費税10%", "8%対象", "消費税8%", "税込合計", "既入金", "請求金額", "軽減の注記", "作業した人", "作業の記録", "有効期限", "支払期限", "支払条件", "領収金額", "但し書き", "印紙税", "書類番号"].concat(FIVE_ITEMS, PAPER_ITEM_KEYS);
+    return ["書類名", "現場名", "日付", "天気", "お客様", "自分の名前", "登録番号", "住所", "電話", "振込先", "備考", "合計", "10%対象", "消費税10%", "8%対象", "消費税8%", "税込合計", "既入金", "請求金額", "軽減の注記", "作業した人", "作業の記録", "有効期限", "支払期限", "支払条件", "領収金額", "但し書き", "印紙税", "書類番号", "差し替え"].concat(FIVE_ITEMS, PAPER_ITEM_KEYS);
   }
   function yenText(v) { return typeof v === "number" ? v.toLocaleString("ja-JP") : String(v == null ? "" : v); }
   // 印字する文字と位置(mm・ずれの補正込み)。品目の列は「行の間隔」ずつ下へ、決めた行数まで
@@ -1151,7 +1183,7 @@
   }
 
   var api = {VERSION: VERSION, MAX_ITEMS: MAX_ITEMS, parseLine: parseLine, parseMemo: parseMemo, parseQty: parseQty, parseYen: parseYen, qtyText: qtyText,
-    lineAmount: lineAmount, PCT_BASES: PCT_BASES, CATEGORIES: CATEGORIES, FIVE_ITEMS: FIVE_ITEMS, FIVE_MODES: FIVE_MODES, breakdown: breakdown, breakdownText: breakdownText, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, registrationEnd: registrationEnd, REG_SOON_DAYS: REG_SOON_DAYS, makeReceipt: makeReceipt, stampDuty: stampDuty, DOCNO_MODES: DOCNO_MODES, docNoPeriod: docNoPeriod, formatDocNo: formatDocNo, normalizeDocNoState: normalizeDocNoState, assignDocNos: assignDocNos, resetDocNos: resetDocNos, setNextDocNo: setNextDocNo, LEDGER_MAX: LEDGER_MAX, LEDGER_COLS: LEDGER_COLS, normalizeLedger: normalizeLedger, ledgerRowsFrom: ledgerRowsFrom, redoMap: redoMap, LEDGER_REDO_COLS: LEDGER_REDO_COLS, ledgerAdd: ledgerAdd, ledgerCsv: ledgerCsv, ledgerSummary: ledgerSummary, ledgerReceiptStatus: ledgerReceiptStatus, ledgerSetVoid: ledgerSetVoid, parseCsv: parseCsv, ledgerCsvText: ledgerCsvText, ledgerImportCsv: ledgerImportCsv, ledgerSetPaid: ledgerSetPaid, ledgerDues: ledgerDues, ledgerReminder: ledgerReminder, overdueNosFor: overdueNosFor, ledgerReceipt: ledgerReceipt, nextDocNo: nextDocNo, REMIND_MAX: REMIND_MAX, isRealDate: isRealDate, parseTerms: parseTerms, termsLabel: termsLabel, dueDate: dueDate, payTermsNotes: payTermsNotes, LONG_TERMS_DAYS: LONG_TERMS_DAYS, TERMS: TERMS, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
+    lineAmount: lineAmount, PCT_BASES: PCT_BASES, CATEGORIES: CATEGORIES, FIVE_ITEMS: FIVE_ITEMS, FIVE_MODES: FIVE_MODES, breakdown: breakdown, breakdownText: breakdownText, breakdownNotices: breakdownNotices, makeReport: makeReport, makeEstimate: makeEstimate, makeInvoice: makeInvoice, registrationEnd: registrationEnd, REG_SOON_DAYS: REG_SOON_DAYS, makeReceipt: makeReceipt, stampDuty: stampDuty, DOCNO_MODES: DOCNO_MODES, docNoPeriod: docNoPeriod, formatDocNo: formatDocNo, normalizeDocNoState: normalizeDocNoState, assignDocNos: assignDocNos, resetDocNos: resetDocNos, setNextDocNo: setNextDocNo, LEDGER_MAX: LEDGER_MAX, LEDGER_COLS: LEDGER_COLS, normalizeLedger: normalizeLedger, ledgerRowsFrom: ledgerRowsFrom, redoMap: redoMap, redoMarks: redoMarks, LEDGER_REDO_COLS: LEDGER_REDO_COLS, ledgerAdd: ledgerAdd, ledgerCsv: ledgerCsv, ledgerSummary: ledgerSummary, ledgerReceiptStatus: ledgerReceiptStatus, ledgerSetVoid: ledgerSetVoid, parseCsv: parseCsv, ledgerCsvText: ledgerCsvText, ledgerImportCsv: ledgerImportCsv, ledgerSetPaid: ledgerSetPaid, ledgerDues: ledgerDues, ledgerReminder: ledgerReminder, overdueNosFor: overdueNosFor, ledgerReceipt: ledgerReceipt, nextDocNo: nextDocNo, REMIND_MAX: REMIND_MAX, isRealDate: isRealDate, parseTerms: parseTerms, termsLabel: termsLabel, dueDate: dueDate, payTermsNotes: payTermsNotes, deliveryLimit: deliveryLimit, LONG_TERMS_DAYS: LONG_TERMS_DAYS, TERMS: TERMS, totalsByRate: totalsByRate, fromMemo: fromMemo, fromSpeech: fromSpeech, kanjiToInt: kanjiToInt,
     COLUMNS: COLUMNS, COLUMNS_REQUIRED: COLUMNS_REQUIRED, defaultSettings: defaultSettings, normalizeSettings: normalizeSettings, migrateCompany: migrateCompany, exportSettings: exportSettings, importSettings: importSettings,
     KIND_TITLE: KIND_TITLE, docData: docData, dateJa: dateJa, PAPERS: PAPERS, PAPER_ITEM_KEYS: PAPER_ITEM_KEYS, PAPER_FIELD_KEYS: FIELD_KEYS_ALL(), defaultPaper: defaultPaper, normalizePaper: normalizePaper, serializePaper: serializePaper, paperTexts: paperTexts};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Genba = api;
