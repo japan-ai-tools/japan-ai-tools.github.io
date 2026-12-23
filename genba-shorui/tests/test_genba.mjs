@@ -359,7 +359,7 @@ t("0.6.0 自社の設定: 書き出しの形と読み込み", () => {
   assert.deepEqual(Object.keys(o), ["app", "type", "format", "version", "exported_at", "settings", "paper"]);
   assert.equal(o.app, "genba-shorui"); assert.equal(o.type, "settings"); assert.equal(o.format, 1); assert.equal(o.version, G.VERSION);
   assert.equal(o.exported_at, "2026-11-23T00:00:00.000Z");
-  assert.deepEqual(Object.keys(o.settings).sort(), ["accent", "address", "bank", "columns", "doc_no", "footer", "logo", "name", "pay_terms", "phone", "reg_end", "regno", "seal"]);
+  assert.deepEqual(Object.keys(o.settings).sort(), ["accent", "address", "bank", "columns", "doc_no", "footer", "logo", "name", "pay_terms", "phone", "redo_mark", "reg_end", "regno", "seal"]);
   assert.equal(o.settings.accent, "#aa3300");
   assert.deepEqual(o.settings.columns, ["金額", "品名", "数量", "税率"]);                // 外せない列は足す
   assert.equal(o.paper.paper, "B5");
@@ -1296,7 +1296,7 @@ t("0.26.0 台帳の請求書から作る領収書も、登録が終わった後�
   old = G.ledgerSetPaid(old, "2027-01-099", "2027-01-15", "2027-01-20").ledger;
   const o = G.ledgerReceipt(old, "2027-01-099", { doc_no: "", issuer, reg_end: "2027-01-01" });
   assert.equal(o.receipt.issuer.registration_number, ""); assert.ok(o.notes.some((x) => x.includes("取引日 2027-01-15")));
-  assert.equal(G.VERSION, "0.27.0");
+  assert.equal(G.VERSION, "0.29.0");
 });
 t("0.27.0 支払いの条件が長い時(翌々月末・請求日から61日以上)だけ確かめるよう知らせ、中身は変えない", () => {
   // 知らせる: 月末締め翌々月末払い
@@ -1322,6 +1322,88 @@ t("0.27.0 支払いの条件が長い時(翌々月末・請求日から61日以�
   assert.equal(long.due_date, "2027-03-31"); assert.equal(long.grand_total, base.grand_total); assert.equal(long.check.ok, base.check.ok);
   assert.deepEqual(G.makeInvoice(est.estimate, ISSUER, { buyer: "見本 様" }).pay_terms_notes, []);
   assert.equal(G.LONG_TERMS_DAYS, 60);
+});
+t("0.28.0 作り直した書類の印刷に「(001 の差し替え)」を入れるのは、設定で選んだ時・前の番号が書き損じの時だけ", () => {
+  let lg = G.ledgerAdd(null, [
+    { kind: "invoice", no: "2026-12-001", date: "2026-12-01", buyer: "山田", total: 55000, amount: 55000 },
+    { kind: "invoice", no: "2026-12-002", date: "2026-12-03", buyer: "山田", total: 53900, amount: 53900, redo_of: "2026-12-001" },
+    { kind: "receipt", no: "2026-12-001", date: "2026-12-03", buyer: "山田", total: 53900, amount: 53900 },
+  ]).ledger;
+  lg = G.ledgerSetVoid(lg, "invoice", "2026-12-001", true, "2026-12-03").ledger;
+  const nums = { invoice: "2026-12-002", receipt: "2026-12-001" };
+  // 初めの設定(入れない)では何も入らない
+  assert.equal(G.defaultSettings().redo_mark, "");
+  assert.deepEqual(G.redoMarks(lg, nums, G.defaultSettings().redo_mark), {});
+  // 入れるを選ぶと、作り直した請求書にだけ入る(作り直しでない領収書には入らない)
+  assert.deepEqual(G.redoMarks(lg, nums, "on"), { invoice: "(2026-12-001 の差し替え)" });
+  // 前の番号の印を外した(両方が生きている)時・前の行が無い時は入れない
+  const off = G.ledgerSetVoid(lg, "invoice", "2026-12-001", false, "2026-12-04").ledger;
+  assert.deepEqual(G.redoMarks(off, nums, "on"), {});
+  const lone = G.ledgerAdd(null, [{ kind: "invoice", no: "2026-12-005", date: "2026-12-05", buyer: "山田", total: 1100, amount: 1100, redo_of: "2026-12-004" }]).ledger;
+  assert.deepEqual(G.redoMarks(lone, { invoice: "2026-12-005" }, "on"), {});
+  // 作り直した書類そのものに書き損じの印を付けたら入れない・台帳が空でも止まらない
+  const both = G.ledgerSetVoid(lg, "invoice", "2026-12-002", true, "2026-12-05").ledger;
+  assert.deepEqual(G.redoMarks(both, nums, "on"), {});
+  assert.deepEqual(G.redoMarks(null, nums, "on"), {});
+  // 設定は書き出し・読み込みで残り、読めない値は「入れない」
+  assert.equal(G.normalizeSettings({ redo_mark: "on" }).redo_mark, "on");
+  assert.equal(G.normalizeSettings({ redo_mark: "yes" }).redo_mark, "");
+  assert.equal(G.importSettings(G.exportSettings({ redo_mark: "on" })).settings.redo_mark, "on");
+  // Excel のひな形・紙の用紙にも {{差し替え}} で入る。金額・番号は変えない
+  const out = G.fromMemo({ site: "山田様邸", date: "2026-12-03", memo: "クロス張替え 12㎡ @1200" }, ISSUER, { buyer: "山田 様" });
+  out.doc_nos = { invoice: "2026-12-002" }; out.doc_redo_marks = G.redoMarks(lg, nums, "on");
+  const d = G.docData(out, {}, "invoice");
+  assert.equal(d.fields["差し替え"], "(2026-12-001 の差し替え)"); assert.equal(d.fields["書類番号"], "2026-12-002");
+  assert.equal(G.docData(out, {}, "receipt").fields["差し替え"], "");
+  assert.equal(G.docData(out, {}, "report").fields["差し替え"], "");
+  assert.ok(X.FIELD_KEYS.includes("差し替え") && G.PAPER_FIELD_KEYS.includes("差し替え"));
+  // 画面: 設定の欄があり、印刷する番号の行に入る
+  const fs = require("node:fs"), path = require("node:path");
+  const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+  const app = fs.readFileSync(path.join(here, "..", "app.html"), "utf8");
+  assert.ok(app.includes('id="set-redomark"') && app.includes('redo_mark: "set-redomark"') && app.includes("G.redoMarks(readStore(LKEY), res.numbers, settings.redo_mark)"));
+});
+t("0.29.0 成果を渡した日(引渡し日)を入れると、支払いの条件の知らせをその日から数える", () => {
+  // 月末締め翌月末でも、前の月に渡した仕事の請求が遅れた時は知らせる(11/10 に渡し・12/20 請求 → 1/31 払い。2か月の目安 1/10 より後)
+  const a = G.payTermsNotes("eom:1", "2026-12-20", "2026-11-10");
+  assert.equal(a.length, 3);
+  assert.ok(a[0].includes("成果を渡した日(2026-11-10)") && a[0].includes("2027-01-31") && a[0].includes(" 82 日です") && a[0].includes("目安(2027-01-10)"));
+  assert.ok(a[1].includes("60日以内") && a[1].includes("第4条") && !a[1].includes("もっと長く"));
+  assert.ok(a[2].includes("判断しません"));
+  // 同じ月に渡した仕事の翌月末払いは知らせない(12/1 に渡し → 1/31・2か月の目安 2/1 まで)
+  assert.deepEqual(G.payTermsNotes("eom:1", "2026-12-20", "2026-12-01"), []);
+  // 翌々月末でも、月末に渡して月末に請求なら2か月の目安の中(1/31 → 3/31)は知らせない。月の初めに渡したなら知らせる
+  assert.deepEqual(G.payTermsNotes("eom:2", "2027-01-31", "2027-01-31"), []);
+  assert.equal(G.payTermsNotes("eom:2", "2027-01-31", "2027-01-05").length, 3);
+  // 日数の条件は60日ちょうどまで(12/1 → 1/30 は60日・知らせない、11/30 から → 61日・知らせる)
+  assert.deepEqual(G.payTermsNotes("days:60", "2026-12-01", "2026-12-01"), []);
+  assert.ok(G.payTermsNotes("days:60", "2026-12-01", "2026-11-30")[0].includes(" 61 日です"));
+  // 2か月後に同じ日が無い時はその月の末日(12/31 → 2/28)
+  assert.equal(G.deliveryLimit("2026-12-31", { kind: "eom", n: 1 }), "2027-03-01");   // 60日の方が遅い
+  assert.equal(G.deliveryLimit("2026-12-31", { kind: "days", n: 30 }), "2027-03-01");
+  assert.equal(G.deliveryLimit("2027-01-01", { kind: "eom", n: 1 }), "2027-03-02");
+  assert.equal(G.deliveryLimit("2026-11-30", { kind: "nm", n: 25 }), "2027-01-30");
+  // 空・暦に無い日は前と同じ(請求書の日付で数える)。条件なしは知らせない
+  assert.deepEqual(G.payTermsNotes("eom:1", "2026-12-20", ""), []);
+  assert.deepEqual(G.payTermsNotes("eom:1", "2026-12-20", "2026-11-31"), []);
+  assert.equal(G.payTermsNotes("eom:2", "2027-01-05", "").length, 3);
+  assert.deepEqual(G.payTermsNotes("", "2026-12-20", "2026-01-01"), []);
+  // 請求書に入るのは知らせだけ。金額・期限・検査・印刷する中身は同じ
+  const est = G.fromMemo({ site: "見本 現場", date: "2026-12-20", memo: "クロス張替え 10㎡ @1200" }, ISSUER, { buyer: "見本 様" });
+  const base = G.makeInvoice(est.estimate, ISSUER, { buyer: "見本 様", pay_terms: "eom:1" });
+  const late = G.makeInvoice(est.estimate, ISSUER, { buyer: "見本 様", pay_terms: "eom:1", delivered: "2026-11-10" });
+  assert.deepEqual(base.pay_terms_notes, []); assert.equal(base.delivered, "");
+  assert.equal(late.pay_terms_notes.length, 3); assert.equal(late.delivered, "2026-11-10");
+  assert.equal(late.due_date, base.due_date); assert.equal(late.grand_total, base.grand_total); assert.deepEqual(late.invoice, base.invoice);
+  assert.equal(G.makeInvoice(est.estimate, ISSUER, { buyer: "見本 様", pay_terms: "eom:1", delivered: "2026-13-01" }).delivered, "");
+  // fromMemo からも渡る
+  const o = G.fromMemo({ site: "見本 現場", date: "2026-12-20", memo: "クロス張替え 10㎡ @1200" }, ISSUER, { buyer: "見本 様", pay_terms: "eom:1", delivered: "2026-11-10" });
+  assert.equal(o.invoice.pay_terms_notes.length, 3);
+  // 画面: 入力の欄があり、下書きに残り、設定を変えた時も同じ日で付け直す
+  const fs = require("node:fs"), path = require("node:path");
+  const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+  const app = fs.readFileSync(path.join(here, "..", "app.html"), "utf8");
+  assert.ok(app.includes('<input id="delivered" type="date">') && app.includes('"proviso", "delivered"]') && app.includes('delivered: $("delivered").value') && app.includes("G.payTermsNotes(iv.pay_terms, iv.invoice.date, iv.delivered)"));
 });
 t("README の一番上の見本: ページの見本ボタンと同じメモで、表の数字がこのページの計算と同じ", () => {
   const fs = require("node:fs"), path = require("node:path");
