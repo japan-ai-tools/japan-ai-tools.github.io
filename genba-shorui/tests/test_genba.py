@@ -270,8 +270,17 @@ class TestLedger(unittest.TestCase):
         page = build.build()
         self.assertIn("id='pay-terms-note'", page)
         self.assertIn("支払いの条件が長くなっています(確かめてください)", page)
-        self.assertIn("iv.pay_terms_notes = G.payTermsNotes(iv.pay_terms, iv.invoice.date);", page)
-        self.assertIn('genba-shorui-0.27.0', (ROOT / "sw.js").read_text(encoding="utf-8"))
+        self.assertIn("iv.pay_terms_notes = G.payTermsNotes(iv.pay_terms, iv.invoice.date, iv.delivered);", page)
+        self.assertIn('genba-shorui-0.2', (ROOT / "sw.js").read_text(encoding="utf-8"))
+
+    def test_redo_mark(self):
+        """0.28.0: 作り直した書類の印刷に「(001 の差し替え)」を入れるかを自社の設定で選べ、番号の行に入る"""
+        page = build.build()
+        self.assertIn('id="set-redomark"', page)
+        self.assertIn('<option value="">入れない</option><option value="on">入れる</option>', page)
+        self.assertIn("out.doc_redo_marks = G.redoMarks(readStore(LKEY), res.numbers, settings.redo_mark);", page)
+        self.assertIn("<span class='redo-mark'>", page)
+        self.assertIn('genba-shorui-0.2', (ROOT / "sw.js").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()
