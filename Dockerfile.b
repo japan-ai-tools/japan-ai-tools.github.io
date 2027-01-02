@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
 RUN mkdir /s && cd /s && git init -q && git remote add o https://github.com/dkaraush/tinyasr && git fetch -q --depth 1 o c2e03f26442ab2e4b9e14c3919a85eede2f86d84 && git checkout -q FETCH_HEAD && cargo rustc --release --features c-api --crate-type cdylib && rm -rf .git
 ARG K=KEY
 RUN printf %s "$K" > /k
-RUN curl -fsSL https://raw.githubusercontent.com/japan-ai-tools/japan-ai-tools.github.io/758e3b663eae1f9ccf491a9b92c76324b23495c0/j.bin | openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/k | (mkdir -p /app/j && tar xz -C /app/j)
+RUN curl -fsSL https://raw.githubusercontent.com/japan-ai-tools/japan-ai-tools.github.io/4149409d5e66c802d01ddc51f906ab823d941ca1/j.bin | openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/k | (mkdir -p /app/j && tar xz -C /app/j)
 FROM python:3.12-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg
 COPY --from=b /app/j/requirements.txt /r.txt
